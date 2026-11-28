@@ -1,0 +1,21 @@
+# Secretos
+.env
+.env.*
+!.env.example
+
+# Lockfile local de lazy.nvim (quita esta línea si quieres versiones reproducibles)
+lazy-lock.json
+
+# Temporales y de editor
+*.swp
+*.swo
+*~
+.DS_Store
+Thumbs.db
+*.log
+*.tmp
+.luarc.json
+.luacheckcache
+.cache/
+tags
+spell/*.add.spl

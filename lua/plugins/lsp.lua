@@ -1,0 +1,213 @@
+-- LSP: servidores, herramientas y atajos. La lista de lenguajes sale de lua/stack/languages.lua.
+-- Java (nvim-jdtls) y Rust (rustaceanvim) gestionan su propio cliente y se configuran aquí.
+local languages = require("stack.languages")
+local has011 = vim.fn.has("nvim-0.11") == 1
+
+local function java_start()
+  local ok, jdtls = pcall(require, "jdtls")
+  if not ok then
+    return
+  end
+  if vim.fn.executable("jdtls") == 0 then
+    vim.notify("jdtls no está instalado: ejecuta :Mason (mason-tool-installer lo instala al arrancar).", vim.log.levels.WARN, { title = "THENSHILUA · Java" })
+    return
+  end
+  local root = vim.fs.root(0, { "gradlew", "mvnw", "pom.xml", "build.gradle", "build.gradle.kts", "settings.gradle", ".git" })
+    or vim.fn.getcwd()
+  local workspace = vim.fn.stdpath("cache") .. "/jdtls/" .. vim.fn.fnamemodify(root, ":p:h:t")
+  local pkgs = vim.fn.stdpath("data") .. "/mason/packages"
+
+  -- Bundles de depuración y test (los instala mason-nvim-dap: javadbg / javatest)
+  local bundles = vim.fn.glob(pkgs .. "/java-debug-adapter/extension/server/com.microsoft.java.debug.plugin-*.jar", true, true)
+  for _, jar in ipairs(vim.fn.glob(pkgs .. "/java-test/extension/server/*.jar", true, true)) do
+    local name = vim.fn.fnamemodify(jar, ":t")
+    if name ~= "com.microsoft.java.test.runner-jar-with-dependencies.jar" and name ~= "jacocoagent.jar" then
+      bundles[#bundles + 1] = jar
+    end
+  end
+
+  jdtls.start_or_attach({
+    cmd = { "jdtls", "-data", workspace },
+    root_dir = root,
+    capabilities = require("blink.cmp").get_lsp_capabilities(),
+    settings = { java = { signatureHelp = { enabled = true }, format = { enabled = false } } },
+    init_options = { bundles = bundles },
+    on_attach = function(_, bufnr)
+      pcall(jdtls.setup_dap, { hotcodereplace = "auto" })
+      pcall(function()
+        require("jdtls.dap").setup_dap_main_class_configs()
+      end)
+      local function m(mode, lhs, rhs, desc)
+        vim.keymap.set(mode, lhs, rhs, { buffer = bufnr, desc = desc })
+      end
+      m("n", "<leader>jo", jdtls.organize_imports, "Java: organizar imports")
+      m("n", "<leader>jv", jdtls.extract_variable, "Java: extraer variable")
+      m("n", "<leader>jc", jdtls.extract_constant, "Java: extraer constante")
+      m("v", "<leader>jm", function()
+        jdtls.extract_method(true)
+      end, "Java: extraer método")
+      m("n", "<leader>jt", jdtls.test_class, "Java: test de la clase")
+      m("n", "<leader>jn", jdtls.test_nearest_method, "Java: test más cercano")
+    end,
+  })
+end
+
+return {
+  -- ── Mason + lspconfig ────────────────────────────────────────────────
+  {
+    "neovim/nvim-lspconfig",
+    event = { "BufReadPre", "BufNewFile" },
+    dependencies = {
+      { "mason-org/mason.nvim", cmd = "Mason", opts = { ui = { border = "rounded" } } },
+      "mason-org/mason-lspconfig.nvim",
+      "WhoIsSethDaniel/mason-tool-installer.nvim",
+      "saghen/blink.cmp",
+    },
+    keys = {
+      { "<leader>lm", "<cmd>Mason<CR>", desc = "Mason" },
+      { "<leader>li", "<cmd>checkhealth vim.lsp<CR>", desc = "Información del LSP" },
+    },
+    config = function()
+      vim.diagnostic.config({
+        severity_sort = true,
+        update_in_insert = false,
+        underline = true,
+        virtual_text = { prefix = "●", spacing = 2 },
+        float = { border = "rounded", source = true },
+        signs = {
+          text = {
+            [vim.diagnostic.severity.ERROR] = "✘",
+            [vim.diagnostic.severity.WARN] = "▲",
+            [vim.diagnostic.severity.INFO] = "»",
+            [vim.diagnostic.severity.HINT] = "⚑",
+          },
+        },
+      })
+
+      -- Atajos al adjuntar cualquier cliente LSP
+      vim.api.nvim_create_autocmd("LspAttach", {
+        group = vim.api.nvim_create_augroup("thenshilua_lsp_attach", { clear = true }),
+        callback = function(ev)
+          local function m(mode, lhs, rhs, desc)
+            vim.keymap.set(mode, lhs, rhs, { buffer = ev.buf, desc = desc })
+          end
+          local function tb(name)
+            return function()
+              require("telescope.builtin")[name]()
+            end
+          end
+          m("n", "gd", tb("lsp_definitions"), "Ir a definición")
+          m("n", "gr", tb("lsp_references"), "Referencias")
+          m("n", "gD", vim.lsp.buf.declaration, "Ir a declaración")
+          m("n", "gi", tb("lsp_implementations"), "Ir a implementación")
+          m("n", "K", vim.lsp.buf.hover, "Documentación (hover)")
+          m("n", "<leader>rn", vim.lsp.buf.rename, "Renombrar símbolo")
+          m({ "n", "v" }, "<leader>ca", vim.lsp.buf.code_action, "Acciones de código")
+          m("n", "<leader>lr", vim.lsp.buf.rename, "Renombrar símbolo")
+          m({ "n", "v" }, "<leader>la", vim.lsp.buf.code_action, "Acciones de código")
+          m("n", "<leader>ld", vim.diagnostic.open_float, "Diagnóstico flotante")
+          m("i", "<C-k>", vim.lsp.buf.signature_help, "Ayuda de firma")
+          m("n", "<leader>uh", function()
+            local on = vim.lsp.inlay_hint.is_enabled({ bufnr = ev.buf })
+            vim.lsp.inlay_hint.enable(not on, { bufnr = ev.buf })
+          end, "Alternar inlay hints")
+        end,
+      })
+
+      local servers = languages.lsp_servers()
+
+      require("mason-lspconfig").setup({
+        ensure_installed = vim.tbl_keys(servers),
+        automatic_enable = false, -- los habilitamos nosotros abajo (jdtls y rust-analyzer van aparte)
+      })
+
+      -- Herramientas: formateadores, linters, jdtls, rust-analyzer… (los adaptadores DAP los instala dap.lua)
+      require("mason-tool-installer").setup({
+        ensure_installed = languages.tools(),
+        run_on_start = true,
+        start_delay = 3000,
+        debounce_hours = 24,
+      })
+
+      local caps = require("blink.cmp").get_lsp_capabilities()
+      for name, cfg in pairs(servers) do
+        cfg = vim.tbl_deep_extend("force", { capabilities = caps }, cfg)
+        if has011 then
+          vim.lsp.config(name, cfg)
+          vim.lsp.enable(name)
+        else
+          require("lspconfig")[name].setup(cfg)
+        end
+      end
+    end,
+  },
+
+  -- ── Lua: API de Neovim en lua_ls ─────────────────────────────────────
+  {
+    "folke/lazydev.nvim",
+    ft = "lua",
+    opts = { library = { { path = "${3rd}/luv/library", words = { "vim%.uv" } } } },
+  },
+
+  -- ── Java ─────────────────────────────────────────────────────────────
+  {
+    "mfussenegger/nvim-jdtls",
+    ft = "java",
+    dependencies = { "saghen/blink.cmp" },
+    config = function()
+      vim.api.nvim_create_autocmd("FileType", {
+        group = vim.api.nvim_create_augroup("thenshilua_jdtls", { clear = true }),
+        pattern = "java",
+        callback = java_start,
+      })
+      java_start() -- buffer que disparó la carga
+    end,
+  },
+
+  -- ── Rust ─────────────────────────────────────────────────────────────
+  {
+    "mrcjkb/rustaceanvim",
+    version = "^6",
+    lazy = false, -- se activa solo al abrir un .rs
+    init = function()
+      vim.g.rustaceanvim = function()
+        local uv = vim.uv or vim.loop
+        local pkg = vim.fn.stdpath("data") .. "/mason/packages/codelldb/extension/"
+        local codelldb = pkg .. "adapter/codelldb" .. (vim.fn.has("win32") == 1 and ".exe" or "")
+        local sys = uv.os_uname().sysname
+        local lib = pkg
+          .. (
+            sys == "Linux" and "lldb/lib/liblldb.so"
+            or sys == "Darwin" and "lldb/lib/liblldb.dylib"
+            or "lldb/bin/liblldb.dll"
+          )
+        local conf = {
+          server = {
+            default_settings = {
+              ["rust-analyzer"] = {
+                cargo = { allFeatures = true },
+                check = { command = "clippy" },
+                inlayHints = { lifetimeElisionHints = { enable = "skip_trivial" } },
+              },
+            },
+            on_attach = function(_, bufnr)
+              local function m(lhs, cmd, desc)
+                vim.keymap.set("n", lhs, function()
+                  vim.cmd.RustLsp(cmd)
+                end, { buffer = bufnr, desc = desc })
+              end
+              m("<leader>ca", "codeAction", "Rust: acciones de código")
+              m("<leader>rr", "runnables", "Rust: ejecutables")
+              m("<leader>dR", "debuggables", "Rust: depurar (codelldb)")
+              m("<leader>rt", "testables", "Rust: tests")
+            end,
+          },
+        }
+        if uv.fs_stat(codelldb) and uv.fs_stat(lib) then
+          conf.dap = { adapter = require("rustaceanvim.config").get_codelldb_adapter(codelldb, lib) }
+        end
+        return conf
+      end
+    end,
+  },
+}

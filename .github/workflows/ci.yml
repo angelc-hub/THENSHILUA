@@ -1,0 +1,66 @@
+name: CI
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+
+jobs:
+  stylua:
+    name: Formato (stylua)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: JohnnyMorganz/stylua-action@v4
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+          version: latest
+          args: --check .
+
+  headless:
+    name: Arranque headless (Neovim ${{ matrix.nvim }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        nvim: [stable, nightly]
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: rhysd/action-setup-vim@v1
+        with:
+          neovim: true
+          version: ${{ matrix.nvim }}
+
+      - name: Dependencias de compilación
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential curl git unzip ripgrep fd-find
+
+      - name: Enlazar la configuración en ~/.config/nvim
+        run: |
+          mkdir -p ~/.config
+          ln -s "$GITHUB_WORKSPACE" ~/.config/nvim
+
+      - uses: actions/cache@v4
+        with:
+          path: ~/.local/share/nvim/lazy
+          key: lazy-${{ matrix.nvim }}-${{ hashFiles('lua/**', 'init.lua') }}
+          restore-keys: lazy-${{ matrix.nvim }}-
+
+      - name: Instalar plugins (lazy.nvim)
+        run: nvim --headless "+Lazy! sync" +qa
+
+      - name: Arranque sin errores
+        run: |
+          out="$(nvim --headless "+lua print('THENSHILUA_OK')" +qa 2>&1 || true)"
+          echo "$out"
+          echo "$out" | grep -q "THENSHILUA_OK"
+          if echo "$out" | grep -Eqi "error|E[0-9]{3,4}:|stack traceback"; then
+            echo "::error::Neovim arrancó con errores"
+            exit 1
+          fi
+
+      - name: Cargar módulos del stack
+        run: |
+          nvim --headless "+lua local l = require('stack.languages'); assert(#l.parsers() > 0 and next(l.lsp_servers()) and #l.dap_adapters() > 0)" +qa
