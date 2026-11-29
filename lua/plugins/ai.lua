@@ -12,20 +12,39 @@ local function has_env(name)
   local v = os.getenv(name)
   return v ~= nil and v ~= ""
 end
+-- Carga ~/.config/nvim/.env (ignorado por git) sin pisar variables ya exportadas en el shell.
+-- Formato por línea: NOMBRE=valor
+local function load_dotenv()
+  local f = io.open(vim.fn.stdpath("config") .. "/.env", "r")
+  if not f then
+    return
+  end
+  for line in f:lines() do
+    local key, value = line:match("^%s*([%w_]+)%s*=%s*(.-)%s*$")
+    if key and value ~= "" and not has_env(key) then
+      value = value:gsub('^"(.*)"$', "%1"):gsub("^'(.*)'$", "%1")
+      vim.env[key] = value
+    end
+  end
+  f:close()
+end
+load_dotenv()
+
 
 -- Proveedores cloud en orden de prioridad (THENSHILUA_AI_PROVIDER=<nombre> fuerza uno)
 local cloud = {
-  { name = "claude", env = "ANTHROPIC_API_KEY" },
-  { name = "openai", env = "OPENAI_API_KEY" },
-  { name = "gemini", env = "GEMINI_API_KEY" },
+  { name = "claude",     env = "ANTHROPIC_API_KEY" },
+  { name = "openai",     env = "OPENAI_API_KEY" },
+  { name = "gemini",     env = "GEMINI_API_KEY" },
   { name = "openrouter", env = "OPENROUTER_API_KEY" },
 }
 
 local function ollama_running()
   local ok, res = pcall(function()
     return vim
-      .system({ "curl", "-s", "-m", "1", "-o", "/dev/null", "-w", "%{http_code}", "http://127.0.0.1:11434" }, { text = true })
-      :wait(1500)
+        .system({ "curl", "-s", "-m", "1", "-o", "/dev/null", "-w", "%{http_code}", "http://127.0.0.1:11434" },
+          { text = true })
+        :wait(1500)
   end)
   return ok and res and res.code == 0 and tostring(res.stdout):match("200") ~= nil
 end
@@ -57,8 +76,8 @@ end
 local function warn_missing()
   notify(
     "Avante no tiene credenciales. Exporta una de estas variables y reinicia Neovim:\n"
-      .. "  ANTHROPIC_API_KEY · OPENAI_API_KEY · GEMINI_API_KEY · OPENROUTER_API_KEY\n"
-      .. "(o inicia Ollama en http://127.0.0.1:11434).",
+    .. "  ANTHROPIC_API_KEY · OPENAI_API_KEY · GEMINI_API_KEY · OPENROUTER_API_KEY\n"
+    .. "(o inicia Ollama en http://127.0.0.1:11434).",
     vim.log.levels.WARN
   )
 end
@@ -108,10 +127,10 @@ local function ai_status()
     "Avante : " .. (provider and ("listo (" .. provider .. ")") or "sin credenciales"),
     "Node.js: " .. (vim.fn.executable("node") == 1 and "disponible" or "NO encontrado (Copilot no funcionará)"),
     "Copilot: "
-      .. (
-        vim.g.thenshilua_copilot_off and "desactivado"
-        or (package.loaded["copilot"] and "activo" or "sin cargar (se carga al escribir)")
-      ),
+    .. (
+      vim.g.thenshilua_copilot_off and "desactivado"
+      or (package.loaded["copilot"] and "activo" or "sin cargar (se carga al escribir)")
+    ),
   }
   notify(table.concat(lines, "\n"))
   if package.loaded["copilot"] then
@@ -192,17 +211,18 @@ return {
     version = false,
     lazy = true, -- NUNCA se carga al arrancar; solo vía los atajos <leader>a… (con comprobación de credenciales)
     build = vim.fn.has("win32") == 1 and "powershell -ExecutionPolicy Bypass -File Build.ps1 -BuildFromSource false"
-      or "make",
+        or "make",
     dependencies = {
       "nvim-lua/plenary.nvim",
       "MunifTanjim/nui.nvim",
+      { "ColinKennedy/mega.cmdparse", dependencies = { "ColinKennedy/mega.logging" } },
       "nvim-tree/nvim-web-devicons",
       {
         "MeanderingProgrammer/render-markdown.nvim",
         ft = { "markdown", "Avante" },
         opts = { file_types = { "markdown", "Avante" } },
       },
-      { "HakonHarnes/img-clip.nvim", event = "VeryLazy", opts = {} },
+      { "HakonHarnes/img-clip.nvim",  event = "VeryLazy",                            opts = {} },
     },
     init = function()
       local map = vim.keymap.set
@@ -233,7 +253,7 @@ return {
               model = "gpt-4o",
               extra_request_body = { temperature = 0.5, max_completion_tokens = 8192 },
             },
-            gemini = { model = "gemini-2.5-flash" },
+            gemini = { model = os.getenv("GEMINI_MODEL") or "gemini-3.5-flash-lite" },
             openrouter = {
               __inherited_from = "openai",
               endpoint = "https://openrouter.ai/api/v1",
