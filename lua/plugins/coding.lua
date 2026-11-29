@@ -74,23 +74,29 @@ return {
   },
 
   -- ── Treesitter (rama master: estable, solo requiere compilador C) ────
+  -- ── Treesitter (rama main: compatible con Neovim 0.11/0.12) ──────────
   {
     "nvim-treesitter/nvim-treesitter",
-    branch = "master",
+    branch = "main",
+    lazy = false, -- la rama main no soporta carga diferida
     build = ":TSUpdate",
-    event = { "BufReadPost", "BufNewFile", "BufWritePre", "VeryLazy" },
-    cmd = { "TSUpdate", "TSInstall", "TSInstallInfo" },
-    main = "nvim-treesitter.configs",
-    opts = function()
-      return {
-        ensure_installed = languages.parsers(),
-        auto_install = true,
-        highlight = { enable = true },
-        indent = { enable = true, disable = { "python" } },
-      }
+    config = function()
+      require("nvim-treesitter").setup({})
+      require("nvim-treesitter").install(languages.parsers()) -- asíncrono; omite los ya instalados
+
+      vim.api.nvim_create_autocmd("FileType", {
+        group = vim.api.nvim_create_augroup("thenshilua_treesitter", { clear = true }),
+        callback = function(ev)
+          if not pcall(vim.treesitter.start, ev.buf) then
+            return -- sin parser para este filetype
+          end
+          if vim.bo[ev.buf].filetype ~= "python" then
+            vim.bo[ev.buf].indentexpr = "v:lua.require'nvim-treesitter'.indentexpr()"
+          end
+        end,
+      })
     end,
   },
-
   -- ── Formateo ─────────────────────────────────────────────────────────
   {
     "stevearc/conform.nvim",
@@ -141,8 +147,16 @@ return {
 
       local exe = { eslint_d = "eslint_d", ruff = "ruff", golangcilint = "golangci-lint" }
       local eslint_cfg = {
-        "eslint.config.js", "eslint.config.mjs", "eslint.config.cjs", "eslint.config.ts",
-        ".eslintrc", ".eslintrc.js", ".eslintrc.cjs", ".eslintrc.json", ".eslintrc.yaml", ".eslintrc.yml",
+        "eslint.config.js",
+        "eslint.config.mjs",
+        "eslint.config.cjs",
+        "eslint.config.ts",
+        ".eslintrc",
+        ".eslintrc.js",
+        ".eslintrc.cjs",
+        ".eslintrc.json",
+        ".eslintrc.yaml",
+        ".eslintrc.yml",
       }
 
       local function run()

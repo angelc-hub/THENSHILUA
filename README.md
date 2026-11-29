@@ -1,12 +1,17 @@
+
+# Project Title
+
+A brief description of what this project does and who it's for
+
 # THENSHILUA
 
 A modular Neovim distribution (`lazy.nvim`) turned into a modern, fast, and clean IDE for **Python, JavaScript/TypeScript, Java, Rust, Astro, and Go**, featuring debugging (DAP), testing (neotest), and fault-tolerant AI (Copilot + Avante).
 
-Compatible with Neovim **0.10 / 0.11+** (0.11+ recommended; `mason-lspconfig` v2 requires 0.11+).
+Requires **Neovim 0.11 or newer** (tested with 0.12). Treesitter uses the `main` branch of nvim-treesitter, which does not work on 0.10.
 
 ![THENSHILUA Home Screen](assets/alpha-dashboard.png)
-![THENSHILUA Home Screen](assets/code-dashboard.png)
-![THENSHILUA Home Screen](assets/code-split-dashboard.png)
+![THENSHILUA Code View](assets/code-dashboard.png)
+![THENSHILUA Split View](assets/code-split-dashboard.png)
 
 ## Architecture
 
@@ -51,17 +56,17 @@ On Windows, the path is `%LOCALAPPDATA%\nvim`. For the best experience on Window
 ## System Requirements
 
 ### Common to all languages
-`git`, `curl`, `unzip`, `tar`, **ripgrep** (`rg`), **fd**, a **C compiler** (`gcc`/`clang`) and `make` (Treesitter parsers, telescope-fzf-native, LuaSnip, Avante binaries), a **Nerd Font v3+** configured in your terminal, and optionally `lazygit`.
+`git`, `curl`, `unzip`, `tar`, **ripgrep** (`rg`), **fd**, a **C compiler** (`gcc`/`clang`) and `make` (Treesitter parsers, telescope-fzf-native, LuaSnip, Avante binaries), the **`tree-sitter` CLI** (required to compile Treesitter parsers; see table), a **Nerd Font v3+** configured in your terminal, and optionally `lazygit`.
 
 | OS | Reference command |
 |---|---|
-| Debian / Ubuntu | `sudo apt install git curl unzip tar build-essential ripgrep fd-find lazygit` (`fd-find` installs the `fdfind` binary: link it as `fd`) |
-| Fedora | `sudo dnf install git curl unzip tar gcc make ripgrep fd-find lazygit` |
-| Arch | `sudo pacman -S git curl unzip tar base-devel ripgrep fd lazygit` |
-| macOS | `xcode-select --install && brew install git curl ripgrep fd lazygit` |
-| Windows | `winget install Git.Git BurntSushi.ripgrep.MSVC sharkdp.fd JesseDuffield.lazygit` + compiler (`scoop install gcc make` or MSYS2/Visual Studio Build Tools) |
+| Debian / Ubuntu | `sudo apt install git curl unzip tar build-essential ripgrep fd-find lazygit` (`fd-find` installs the `fdfind` binary: link it as `fd`) and `npm install -g tree-sitter-cli` (or `cargo install tree-sitter-cli`) |
+| Fedora | `sudo dnf install git curl unzip tar gcc make ripgrep fd-find lazygit tree-sitter-cli` |
+| Arch | `sudo pacman -S git curl unzip tar base-devel ripgrep fd lazygit tree-sitter-cli` |
+| macOS | `xcode-select --install && brew install git curl ripgrep fd lazygit tree-sitter-cli` |
+| Windows | `winget install Git.Git BurntSushi.ripgrep.MSVC sharkdp.fd JesseDuffield.lazygit` + compiler (`scoop install gcc make` or MSYS2/Visual Studio Build Tools) + `npm install -g tree-sitter-cli` |
 
-Neovim 0.11+: system package manager, `brew install neovim`, `winget install Neovim.Neovim`, or the official binary.
+Neovim 0.11+ (check with `nvim --version`): system package manager, `brew install neovim`, `winget install Neovim.Neovim`, or the official binary.
 
 ### Per language
 
@@ -70,7 +75,7 @@ Neovim 0.11+: system package manager, `brew install neovim`, `winget install Neo
 | **Python** | Python 3.9+ with `venv` and `pip` (Debian/Ubuntu: `python3 python3-venv python3-pip`; Fedora: `python3 python3-pip`; Arch: `python python-pip`; macOS: `brew install python`; Windows: `winget install Python.Python.3.12`). For testing: `pytest` in your project environment | `pyright`, `ruff`, `debugpy`, `neotest-python` |
 | **JavaScript / TypeScript** | **Node.js ≥ 20 + npm** (`nodejs npm` / `brew install node` / `winget install OpenJS.NodeJS.LTS`). For testing: `jest` or `vitest` in the project. For running TS when debugging: `npm i -g tsx` | `ts_ls`, `html`, `cssls`, `jsonls`, `prettierd`, `prettier`, `eslint_d`, `js-debug-adapter` |
 | **Java** | **JDK 21+** (`openjdk-21-jdk` / `java-21-openjdk-devel` / `jdk21-openjdk` / `brew install openjdk@21` / `winget install EclipseAdoptium.Temurin.21.JDK`) and Maven or Gradle (or project wrappers). Define `JAVA_HOME` | `jdtls`, `google-java-format`, `java-debug-adapter`, `java-test` |
-| **Rust** | Toolchain with **rustup** (`curl https://sh.rustup.rs -sSf | sh`; on Windows `winget install Rustlang.Rustup`), plus `rustup component add rustfmt clippy rust-analyzer`. For testing: `cargo install cargo-nextest` | `rust-analyzer`, `codelldb` |
+| **Rust** | Toolchain with **rustup** (`curl https://sh.rustup.rs -sSf \| sh`; on Windows `winget install Rustlang.Rustup`), plus `rustup component add rustfmt clippy rust-analyzer`. For testing: `cargo install cargo-nextest` | `rust-analyzer`, `codelldb` |
 | **Astro** | Node.js ≥ 20. In each project: `npm i -D typescript prettier prettier-plugin-astro` | `astro-ls`, `astro` parser |
 | **Go** | **Go 1.22+** (`golang` / `go` / `brew install go` / `winget install GoLang.Go`). Ensure `$(go env GOPATH)/bin` is in your `PATH` | `gopls`, `delve`, `gofumpt`, `goimports`, `golangci-lint` |
 
@@ -82,8 +87,9 @@ For **Copilot**: Node.js ≥ 20 and an account with an active subscription (`:Co
 1. `:Lazy` → all plugins installed and error-free. If anything is missing, `:Lazy sync`.
 2. `:Mason` → servers, formatters, linters, and DAP adapters installed (they start automatically a few seconds after opening Neovim; also check `:MasonLog`).
 3. `:checkhealth` → check `vim.lsp`, `lazy`, `mason`, `nvim-treesitter`, `which-key`, `conform`, and `neotest` sections.
-4. Open a file of each language: `<leader>li` (LSP status), `<leader>lf` (format), and `<F5>` (debug).
-5. `<leader>as` shows the credential status for Avante and Copilot.
+4. `tree-sitter --version` must respond, and `git -C ~/.local/share/nvim/lazy/nvim-treesitter branch --show-current` must print `main`.
+5. Open a file of each language: `<leader>li` (LSP status), `<leader>lf` (format), and `<F5>` (debug).
+6. `<leader>as` shows the credential status for Avante and Copilot.
 
 ## Main Keymaps (`<leader>` = Space; `<leader>?` displays buffer keymaps)
 
@@ -107,8 +113,11 @@ Copilot: `Alt-l` accept, `Alt-w` word, `Alt-]`/`Alt-[` navigate, `Ctrl-]` dismis
 | Symptom | Solution |
 |---|---|
 | Icons showing as `?` boxes | Install a Nerd Font v3+ and select it in your terminal |
-| Treesitter fails to compile | Install `gcc`/`clang` and `make`; run `:TSUpdate` |
-| `mason-lspconfig` throws an error on Neovim 0.10 | Update to 0.11+ or pin `mason-lspconfig.nvim` to `v1.*` in `lsp.lua` |
+| Treesitter fails to compile parsers | Install `gcc`/`clang`, `make`, and the `tree-sitter` CLI (`tree-sitter --version` must respond); run `:TSUpdate` |
+| `attempt to call method 'range' (a nil value)` when opening Markdown or other files | nvim-treesitter is on the old `master` branch, which is incompatible with Neovim 0.12. Close Neovim, run `rm -rf ~/.local/share/nvim/lazy/nvim-treesitter` and `rm -f ~/.config/nvim/lazy-lock.json`, open `nvim`, and run `:Lazy sync` |
+| `attempt to call field 'install' (a nil value)` in `coding.lua` | Same cause: the `master` branch was loaded. Apply the same cleanup and confirm the branch is `main` |
+| Mason: `failed to install gopls` (or `delve`, `gofumpt`…) | Go is missing: install Go, open a new terminal, confirm `go version`, and run `:MasonInstall gopls`. Details in `:MasonLog` |
+| Treesitter or `mason-lspconfig` errors on Neovim 0.10 | Update to Neovim 0.11+ (minimum supported version) |
 | `jdtls` doesn't start | Verify `java -version` (≥ 21), `JAVA_HOME`, and `:Mason` (jdtls installed); check `:LspLog` |
 | Rust without debugging | Install `codelldb` via `:Mason`; use `<leader>dR` (debuggables) |
 | Copilot not suggesting | `<leader>as` to check status; Node ≥ 20 in `PATH`; `<leader>al` to log in; confirm active subscription |
