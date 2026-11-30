@@ -138,11 +138,37 @@ return {
   },
 
   -- ── Git ──────────────────────────────────────────────────────────────
+  -- ── Git ──────────────────────────────────────────────────────────────
   {
     "lewis6991/gitsigns.nvim",
     event = { "BufReadPre", "BufNewFile" },
     keys = {
-      { "<leader>gs", "<cmd>Telescope git_status<CR>", desc = "Estado de git" },
+      { "<leader>gj", function() require("gitsigns").nav_hunk("next") end, desc = "Next Hunk" },
+      { "<leader>gk", function() require("gitsigns").nav_hunk("prev") end, desc = "Prev Hunk" },
+      { "<leader>gl", function() require("gitsigns").blame_line() end,     desc = "Blame" },
+      { "<leader>gp", function() require("gitsigns").preview_hunk() end,   desc = "Preview Hunk" },
+      { "<leader>gr", function() require("gitsigns").reset_hunk() end,     desc = "Reset Hunk" },
+      { "<leader>gR", function() require("gitsigns").reset_buffer() end,   desc = "Reset Buffer" },
+      { "<leader>gs", function() require("gitsigns").stage_hunk() end,     desc = "Stage Hunk" },
+      {
+        "<leader>gu",
+        function()
+          local gs = require("gitsigns")
+          if gs.undo_stage_hunk then
+            gs.undo_stage_hunk()
+          else
+            gs.stage_hunk() -- en versiones nuevas, stage_hunk alterna
+          end
+        end,
+        desc = "Undo Stage Hunk",
+      },
+      { "<leader>go", "<cmd>Telescope git_status<CR>",                                desc = "Open changed file" },
+      { "<leader>gb", "<cmd>Telescope git_branches<CR>",                              desc = "Checkout branch" },
+      { "<leader>gc", "<cmd>Telescope git_commits<CR>",                               desc = "Checkout commit" },
+      { "<leader>gd", "<cmd>Gitsigns diffthis HEAD<CR>",                              desc = "Diff" },
+      -- Extras que ya tenías
+      { "<leader>gS", function() require("gitsigns").stage_buffer() end,              desc = "Stage Buffer" },
+      { "<leader>gB", function() require("gitsigns").toggle_current_line_blame() end, desc = "Toggle line blame" },
     },
     opts = {
       signs = {
@@ -154,6 +180,7 @@ return {
         untracked = { text = "▎" },
       },
       current_line_blame_opts = { delay = 400 },
+      -- Solo navegación con ]h / [h y el objeto de texto "ih"; el resto vive en <leader>g
       on_attach = function(bufnr)
         local gs = require("gitsigns")
         local function m(mode, lhs, rhs, desc)
@@ -173,13 +200,6 @@ return {
             gs.nav_hunk("prev")
           end
         end, "Hunk anterior")
-        m("n", "<leader>gp", gs.preview_hunk, "Previsualizar hunk")
-        m("n", "<leader>gr", gs.reset_hunk, "Reset hunk")
-        m("n", "<leader>gh", gs.stage_hunk, "Stage hunk")
-        m("n", "<leader>gS", gs.stage_buffer, "Stage buffer")
-        m("n", "<leader>gb", function() gs.blame_line({ full = true }) end, "Blame de la línea")
-        m("n", "<leader>gB", gs.toggle_current_line_blame, "Alternar blame en línea")
-        m("n", "<leader>gd", gs.diffthis, "Diff del archivo")
         m({ "o", "x" }, "ih", "<cmd><C-U>Gitsigns select_hunk<CR>", "Seleccionar hunk")
       end,
     },

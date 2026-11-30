@@ -12,6 +12,7 @@ local function has_env(name)
   local v = os.getenv(name)
   return v ~= nil and v ~= ""
 end
+
 -- Carga ~/.config/nvim/.env (ignorado por git) sin pisar variables ya exportadas en el shell.
 -- Formato por línea: NOMBRE=valor
 local function load_dotenv()
@@ -30,8 +31,7 @@ local function load_dotenv()
 end
 load_dotenv()
 
-
--- Proveedores cloud en orden de prioridad (THENSHILUA_AI_PROVIDER=<nombre> fuerza uno)
+-- Proveedores cloud en orden de prioridad
 local cloud = {
   { name = "claude",     env = "ANTHROPIC_API_KEY" },
   { name = "openai",     env = "OPENAI_API_KEY" },
@@ -49,18 +49,44 @@ local function ollama_running()
   return ok and res and res.code == 0 and tostring(res.stdout):match("200") ~= nil
 end
 
---- Devuelve el nombre del proveedor utilizable o nil.
+-- Elección del usuario (proveedor), global para todos los proyectos
+local state_file = vim.fn.stdpath("state") .. "/thenshilua_ai.json"
+local function read_state()
+  local f = io.open(state_file, "r")
+  if not f then
+    return {}
+  end
+  local ok, data = pcall(vim.json.decode, f:read("*a"))
+  f:close()
+  return (ok and type(data) == "table") and data or {}
+end
+local function write_state(tbl)
+  vim.fn.mkdir(vim.fn.fnamemodify(state_file, ":h"), "p")
+  local f = io.open(state_file, "w")
+  if f then
+    f:write(vim.json.encode(tbl))
+    f:close()
+  end
+end
+
+local function available(name)
+  for _, p in ipairs(cloud) do
+    if p.name == name then
+      return has_env(p.env)
+    end
+  end
+  return name == "ollama" and ollama_running()
+end
+
+--- Orden: THENSHILUA_AI_PROVIDER → última elección guardada → primer proveedor con clave → Ollama.
 local function resolve_provider()
   local forced = os.getenv("THENSHILUA_AI_PROVIDER")
-  if forced then
-    for _, p in ipairs(cloud) do
-      if p.name == forced and has_env(p.env) then
-        return p.name
-      end
-    end
-    if forced == "ollama" and ollama_running() then
-      return "ollama"
-    end
+  if forced and forced ~= "" and available(forced) then
+    return forced
+  end
+  local saved = read_state().provider
+  if saved and available(saved) then
+    return saved
   end
   for _, p in ipairs(cloud) do
     if has_env(p.env) then
@@ -82,6 +108,54 @@ local function warn_missing()
   )
 end
 
+-- Cambia de proveedor al instante y recuerda la elección para todos los proyectos
+local function switch_provider(name)
+  if not available(name) then
+    return notify(
+      name .. " no está disponible" .. (name == "ollama" and " (¿está corriendo Ollama?)" or " (falta su API key)"),
+      vim.log.levels.WARN
+    )
+  end
+  local st = read_state()
+  st.provider = name
+  write_state(st)
+  vim.g.thenshilua_ai_provider = name
+  local forced = os.getenv("THENSHILUA_AI_PROVIDER")
+  if forced and forced ~= "" and forced ~= name then
+    notify(
+      "THENSHILUA_AI_PROVIDER=" .. forced .. " en tu .env gana al reiniciar. Bórralo para que se recuerde tu elección.",
+      vim.log.levels.WARN)
+  end
+  if package.loaded["avante"] then
+    local ok, err = pcall(vim.cmd, "AvanteSwitchProvider " .. name) -- cambia en caliente
+    if not ok then
+      notify("Elección guardada; se aplicará al reiniciar. (" .. tostring(err) .. ")", vim.log.levels.WARN)
+      return
+    end
+  end
+  notify("Proveedor de IA: " .. name)
+end
+
+local function pick_provider()
+  local names = {}
+  for _, p in ipairs(cloud) do
+    if has_env(p.env) then
+      names[#names + 1] = p.name
+    end
+  end
+  if ollama_running() then
+    names[#names + 1] = "ollama"
+  end
+  if #names == 0 then
+    return warn_missing()
+  end
+  vim.ui.select(names, { prompt = "Proveedor de IA:" }, function(choice)
+    if choice then
+      switch_provider(choice)
+    end
+  end)
+end
+
 -- Ejecuta una acción de Avante SOLO si hay proveedor; carga el plugin bajo demanda
 local function avante(fn_name, cmd)
   return function()
@@ -92,7 +166,7 @@ local function avante(fn_name, cmd)
     vim.g.thenshilua_ai_provider = provider
     require("lazy").load({ plugins = { "avante.nvim" } })
     local ok, api = pcall(require, "avante.api")
-    local done = ok and type(api[fn_name]) == "function" and pcall(api[fn_name])
+    local done = ok and fn_name and type(api[fn_name]) == "function" and pcall(api[fn_name])
     if not done then
       local ok2, err = pcall(vim.cmd, cmd)
       if not ok2 then
@@ -228,9 +302,14 @@ return {
       local map = vim.keymap.set
       map({ "n", "v" }, "<leader>aa", avante("ask", "AvanteAsk"), { desc = "IA: preguntar (también sobre la selección)" })
       map({ "n", "v" }, "<leader>ae", avante("edit", "AvanteEdit"), { desc = "IA: editar selección (diff)" })
-      map("n", "<leader>at", avante("toggle", "AvanteToggle"), { desc = "IA: abrir/cerrar chat de Avante" })
+      map("n", "<leader>at", avante("toggle", "Avante toggle"), { desc = "IA: abrir/cerrar chat de Avante" })
       map("n", "<leader>ar", avante("refresh", "AvanteRefresh"), { desc = "IA: refrescar respuesta" })
       map("n", "<leader>af", avante("focus", "AvanteFocus"), { desc = "IA: enfocar ventana de Avante" })
+      -- Cambiar de proveedor / modelo sin tocar la configuración
+      map("n", "<leader>ap", pick_provider, { desc = "IA: elegir proveedor" })
+      map("n", "<leader>am", avante(nil, "AvanteModels"), { desc = "IA: elegir modelo" })
+      map("n", "<leader>ao", function() switch_provider("ollama") end, { desc = "IA: usar Ollama (Qwen local)" })
+      map("n", "<leader>ag", function() switch_provider("gemini") end, { desc = "IA: usar Gemini" })
     end,
     config = function()
       local provider = resolve_provider()
@@ -241,7 +320,7 @@ return {
       local ok, err = pcall(function()
         require("avante").setup({
           provider = provider,
-          -- Edita los modelos a tu gusto
+          -- Modelos por defecto (se pueden fijar en .env con GEMINI_MODEL / OLLAMA_MODEL)
           providers = {
             claude = {
               endpoint = "https://api.anthropic.com",
