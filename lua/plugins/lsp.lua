@@ -3,22 +3,61 @@
 local languages = require("stack.languages")
 local has011 = vim.fn.has("nvim-0.11") == 1
 
+-- jdtls reciente exige JDK 25 para el servidor; el proyecto puede seguir usando otro JDK.
+-- Orden: THENSHILUA_JDTLS_JAVA_HOME → SDKMAN (25*) → /usr/libexec/java_home (macOS).
+local function jdtls_java_home()
+  local custom = os.getenv("THENSHILUA_JDTLS_JAVA_HOME")
+  if custom and custom ~= "" then
+    return custom
+  end
+  local sdkman = os.getenv("SDKMAN_DIR") or (vim.env.HOME .. "/.sdkman")
+  local found = vim.fn.glob(sdkman .. "/candidates/java/25*", true, true)
+  if #found > 0 then
+    table.sort(found)
+    return found[#found]
+  end
+  if vim.fn.executable("/usr/libexec/java_home") == 1 then
+    local out = vim.trim(vim.fn.system({ "/usr/libexec/java_home", "-v", "25" }))
+    if vim.v.shell_error == 0 and out ~= "" then
+      return out
+    end
+  end
+end
+
 local function java_start()
   local ok, jdtls = pcall(require, "jdtls")
   if not ok then
     return
   end
   if vim.fn.executable("jdtls") == 0 then
-    vim.notify("jdtls no está instalado: ejecuta :Mason (mason-tool-installer lo instala al arrancar).", vim.log.levels.WARN, { title = "THENSHILUA · Java" })
+    vim.notify(
+      "jdtls no está instalado: ejecuta :Mason (mason-tool-installer lo instala al arrancar).",
+      vim.log.levels.WARN,
+      { title = "THENSHILUA · Java" }
+    )
     return
   end
-  local root = vim.fs.root(0, { "gradlew", "mvnw", "pom.xml", "build.gradle", "build.gradle.kts", "settings.gradle", ".git" })
-    or vim.fn.getcwd()
+  local root = vim.fs.root(
+    0,
+    { "gradlew", "mvnw", "pom.xml", "build.gradle", "build.gradle.kts", "settings.gradle", ".git" }
+  ) or vim.fn.getcwd()
   local workspace = vim.fn.stdpath("cache") .. "/jdtls/" .. vim.fn.fnamemodify(root, ":p:h:t")
   local pkgs = vim.fn.stdpath("data") .. "/mason/packages"
 
+  -- Lombok: jdtls necesita el agente para entender @Data, @Getter, @Builder, etc.
+  local lombok = pkgs .. "/jdtls/lombok.jar"
+  local cmd = { "jdtls" }
+  if vim.uv.fs_stat(lombok) then
+    cmd[#cmd + 1] = "--jvm-arg=-javaagent:" .. lombok
+  end
+  vim.list_extend(cmd, { "-data", workspace })
+
+  -- JDK con el que corre el servidor (no cambia el Java de tu proyecto)
+  local java_home = jdtls_java_home()
+
   -- Bundles de depuración y test (los instala mason-nvim-dap: javadbg / javatest)
-  local bundles = vim.fn.glob(pkgs .. "/java-debug-adapter/extension/server/com.microsoft.java.debug.plugin-*.jar", true, true)
+  local bundles =
+    vim.fn.glob(pkgs .. "/java-debug-adapter/extension/server/com.microsoft.java.debug.plugin-*.jar", true, true)
   for _, jar in ipairs(vim.fn.glob(pkgs .. "/java-test/extension/server/*.jar", true, true)) do
     local name = vim.fn.fnamemodify(jar, ":t")
     if name ~= "com.microsoft.java.test.runner-jar-with-dependencies.jar" and name ~= "jacocoagent.jar" then
@@ -27,7 +66,8 @@ local function java_start()
   end
 
   jdtls.start_or_attach({
-    cmd = { "jdtls", "-data", workspace },
+    cmd = cmd,
+    cmd_env = java_home and { JAVA_HOME = java_home } or nil,
     root_dir = root,
     capabilities = require("blink.cmp").get_lsp_capabilities(),
     settings = { java = { signatureHelp = { enabled = true }, format = { enabled = false } } },
@@ -62,6 +102,7 @@ return {
       "mason-org/mason-lspconfig.nvim",
       "WhoIsSethDaniel/mason-tool-installer.nvim",
       "saghen/blink.cmp",
+      { "b0o/SchemaStore.nvim", version = false }, -- esquemas JSON/YAML para jsonls y yamlls
     },
     keys = {
       { "<leader>lm", "<cmd>Mason<CR>", desc = "Mason" },
@@ -115,6 +156,22 @@ return {
       })
 
       local servers = languages.lsp_servers()
+
+      -- SchemaStore: package.json, tsconfig, docker-compose, GitHub Actions, etc.
+      -- Se inyecta aquí (y no en languages.lua) porque el plugin solo está cargado en este punto.
+      local ok_ss, schemastore = pcall(require, "schemastore")
+      if ok_ss then
+        if servers.jsonls then
+          servers.jsonls = vim.tbl_deep_extend("force", servers.jsonls, {
+            settings = { json = { schemas = schemastore.json.schemas(), validate = { enable = true } } },
+          })
+        end
+        if servers.yamlls then
+          servers.yamlls = vim.tbl_deep_extend("force", servers.yamlls, {
+            settings = { yaml = { schemaStore = { enable = false, url = "" }, schemas = schemastore.yaml.schemas() } },
+          })
+        end
+      end
 
       require("mason-lspconfig").setup({
         ensure_installed = vim.tbl_keys(servers),
