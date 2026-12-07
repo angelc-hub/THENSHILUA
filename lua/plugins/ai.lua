@@ -31,20 +31,29 @@ local function load_dotenv()
 end
 load_dotenv()
 
+-- Node para Copilot. Con nvm/fnm/asdf el `node` del PATH puede cambiar por proyecto (.nvmrc);
+-- THENSHILUA_COPILOT_NODE fija una ruta estable (p. ej. /opt/homebrew/bin/node) para Copilot.
+local function copilot_node()
+  local custom = os.getenv("THENSHILUA_COPILOT_NODE")
+  return (custom and custom ~= "") and custom or "node"
+end
+local function node_ok()
+  return vim.fn.executable(copilot_node()) == 1
+end
+
 -- Proveedores cloud en orden de prioridad
 local cloud = {
-  { name = "claude",     env = "ANTHROPIC_API_KEY" },
-  { name = "openai",     env = "OPENAI_API_KEY" },
-  { name = "gemini",     env = "GEMINI_API_KEY" },
+  { name = "claude", env = "ANTHROPIC_API_KEY" },
+  { name = "openai", env = "OPENAI_API_KEY" },
+  { name = "gemini", env = "GEMINI_API_KEY" },
   { name = "openrouter", env = "OPENROUTER_API_KEY" },
 }
 
 local function ollama_running()
   local ok, res = pcall(function()
     return vim
-        .system({ "curl", "-s", "-m", "1", "-o", "/dev/null", "-w", "%{http_code}", "http://127.0.0.1:11434" },
-          { text = true })
-        :wait(1500)
+      .system({ "curl", "-s", "-m", "1", "-o", "/dev/null", "-w", "%{http_code}", "http://127.0.0.1:11434" }, { text = true })
+      :wait(1500)
   end)
   return ok and res and res.code == 0 and tostring(res.stdout):match("200") ~= nil
 end
@@ -102,8 +111,8 @@ end
 local function warn_missing()
   notify(
     "Avante no tiene credenciales. Exporta una de estas variables y reinicia Neovim:\n"
-    .. "  ANTHROPIC_API_KEY · OPENAI_API_KEY · GEMINI_API_KEY · OPENROUTER_API_KEY\n"
-    .. "(o inicia Ollama en http://127.0.0.1:11434).",
+      .. "  ANTHROPIC_API_KEY · OPENAI_API_KEY · GEMINI_API_KEY · OPENROUTER_API_KEY\n"
+      .. "(o inicia Ollama en http://127.0.0.1:11434).",
     vim.log.levels.WARN
   )
 end
@@ -123,8 +132,11 @@ local function switch_provider(name)
   local forced = os.getenv("THENSHILUA_AI_PROVIDER")
   if forced and forced ~= "" and forced ~= name then
     notify(
-      "THENSHILUA_AI_PROVIDER=" .. forced .. " en tu .env gana al reiniciar. Bórralo para que se recuerde tu elección.",
-      vim.log.levels.WARN)
+      "THENSHILUA_AI_PROVIDER="
+        .. forced
+        .. " en tu .env gana al reiniciar. Bórralo para que se recuerde tu elección.",
+      vim.log.levels.WARN
+    )
   end
   if package.loaded["avante"] then
     local ok, err = pcall(vim.cmd, "AvanteSwitchProvider " .. name) -- cambia en caliente
@@ -180,7 +192,7 @@ end
 vim.g.thenshilua_copilot_off = os.getenv("THENSHILUA_COPILOT") == "0"
 
 local function copilot_toggle()
-  if vim.fn.executable("node") == 0 then
+  if not node_ok() then
     return notify("Copilot requiere Node.js (>= 20) en el PATH.", vim.log.levels.WARN)
   end
   require("lazy").load({ plugins = { "copilot.lua" } })
@@ -197,14 +209,15 @@ end
 
 local function ai_status()
   local provider = resolve_provider()
+  local node = node_ok() and ("disponible (" .. copilot_node() .. ")") or "NO encontrado (Copilot no funcionará)"
   local lines = {
     "Avante : " .. (provider and ("listo (" .. provider .. ")") or "sin credenciales"),
-    "Node.js: " .. (vim.fn.executable("node") == 1 and "disponible" or "NO encontrado (Copilot no funcionará)"),
+    "Node.js: " .. node,
     "Copilot: "
-    .. (
-      vim.g.thenshilua_copilot_off and "desactivado"
-      or (package.loaded["copilot"] and "activo" or "sin cargar (se carga al escribir)")
-    ),
+      .. (
+        vim.g.thenshilua_copilot_off and "desactivado"
+        or (package.loaded["copilot"] and "activo" or "sin cargar (se carga al escribir)")
+      ),
   }
   notify(table.concat(lines, "\n"))
   if package.loaded["copilot"] then
@@ -217,13 +230,14 @@ return {
   {
     "zbirenbaum/copilot.lua",
     cmd = "Copilot",
-    event = "InsertEnter",
+    -- Carga al abrir un archivo (no al primer InsertEnter) para que Copilot se enganche al buffer desde el inicio
+    event = { "BufReadPost", "BufNewFile" },
     init = function()
       local map = vim.keymap.set
       map("n", "<leader>ac", copilot_toggle, { desc = "IA: activar/desactivar Copilot" })
       map("n", "<leader>as", ai_status, { desc = "IA: estado de credenciales/sesión" })
       map("n", "<leader>al", function()
-        if vim.fn.executable("node") == 0 then
+        if not node_ok() then
           return notify("Instala Node.js para usar Copilot.", vim.log.levels.WARN)
         end
         require("lazy").load({ plugins = { "copilot.lua" } })
@@ -232,7 +246,7 @@ return {
     end,
     config = function()
       -- Sin Node.js: no hacemos nada (ni errores ni popups)
-      if vim.fn.executable("node") == 0 then
+      if not node_ok() then
         vim.g.thenshilua_copilot_off = true
         return
       end
@@ -266,8 +280,11 @@ return {
           cvs = false,
           ["."] = false,
         },
-        copilot_node_command = "node",
-        logger = { print_log_level = vim.log.levels.OFF }, -- sin popups repetitivos si no hay sesión/plan
+        copilot_node_command = copilot_node(),
+        logger = {
+          -- Silencioso por defecto; THENSHILUA_COPILOT_DEBUG=1 muestra errores del servidor para diagnosticar
+          print_log_level = has_env("THENSHILUA_COPILOT_DEBUG") and vim.log.levels.WARN or vim.log.levels.OFF,
+        },
       })
       if not ok_setup then
         vim.g.thenshilua_copilot_off = true
@@ -285,7 +302,7 @@ return {
     version = false,
     lazy = true, -- NUNCA se carga al arrancar; solo vía los atajos <leader>a… (con comprobación de credenciales)
     build = vim.fn.has("win32") == 1 and "powershell -ExecutionPolicy Bypass -File Build.ps1 -BuildFromSource false"
-        or "make",
+      or "make",
     dependencies = {
       "nvim-lua/plenary.nvim",
       "MunifTanjim/nui.nvim",
@@ -296,11 +313,16 @@ return {
         ft = { "markdown", "Avante" },
         opts = { file_types = { "markdown", "Avante" } },
       },
-      { "HakonHarnes/img-clip.nvim",  event = "VeryLazy",                            opts = {} },
+      { "HakonHarnes/img-clip.nvim", event = "VeryLazy", opts = {} },
     },
     init = function()
       local map = vim.keymap.set
-      map({ "n", "v" }, "<leader>aa", avante("ask", "AvanteAsk"), { desc = "IA: preguntar (también sobre la selección)" })
+      map(
+        { "n", "v" },
+        "<leader>aa",
+        avante("ask", "AvanteAsk"),
+        { desc = "IA: preguntar (también sobre la selección)" }
+      )
       map({ "n", "v" }, "<leader>ae", avante("edit", "AvanteEdit"), { desc = "IA: editar selección (diff)" })
       map("n", "<leader>at", avante("toggle", "Avante toggle"), { desc = "IA: abrir/cerrar chat de Avante" })
       map("n", "<leader>ar", avante("refresh", "AvanteRefresh"), { desc = "IA: refrescar respuesta" })
@@ -308,8 +330,12 @@ return {
       -- Cambiar de proveedor / modelo sin tocar la configuración
       map("n", "<leader>ap", pick_provider, { desc = "IA: elegir proveedor" })
       map("n", "<leader>am", avante(nil, "AvanteModels"), { desc = "IA: elegir modelo" })
-      map("n", "<leader>ao", function() switch_provider("ollama") end, { desc = "IA: usar Ollama (Qwen local)" })
-      map("n", "<leader>ag", function() switch_provider("gemini") end, { desc = "IA: usar Gemini" })
+      map("n", "<leader>ao", function()
+        switch_provider("ollama")
+      end, { desc = "IA: usar Ollama (Qwen local)" })
+      map("n", "<leader>ag", function()
+        switch_provider("gemini")
+      end, { desc = "IA: usar Gemini" })
     end,
     config = function()
       local provider = resolve_provider()
