@@ -90,11 +90,27 @@ M.languages = {
       { repo = "marilari88/neotest-vitest", module = "neotest-vitest", opts = {} },
     },
   },
+
+  -- YAML (incluye application.yml de Spring): validación y autocompletado con esquemas de SchemaStore.
+  -- No completa propiedades de Spring (eso requiere spring-boot.nvim). El formateo lo hace Prettier (conform).
+  yaml = {
+    parsers = { "yaml" },
+    lsp = {
+      yamlls = {
+        settings = {
+          yaml = { keyOrdering = false, format = { enable = false }, validate = true },
+          redhat = { telemetry = { enabled = false } },
+        },
+      },
+    },
+  },
+
   -- Prisma: LSP oficial; el formateo lo hace el propio servidor (conform usa lsp_format = "fallback")
   prisma = {
     parsers = { "prisma" },
     lsp = { prismals = {} },
   },
+
   -- Java: jdtls lo gestiona nvim-jdtls (ver lsp.lua); pruebas con <leader>jt / <leader>jn
   java = {
     parsers = { "java" },
