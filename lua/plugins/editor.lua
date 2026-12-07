@@ -64,11 +64,46 @@ return {
     event = "VeryLazy",
     opts = {},
     keys = {
-      { "s", mode = { "n", "x", "o" }, function() require("flash").jump() end, desc = "Flash: saltar" },
-      { "S", mode = { "n", "x", "o" }, function() require("flash").treesitter() end, desc = "Flash: Treesitter" },
-      { "r", mode = "o", function() require("flash").remote() end, desc = "Flash: remoto" },
-      { "R", mode = { "o", "x" }, function() require("flash").treesitter_search() end, desc = "Flash: búsqueda Treesitter" },
-      { "<C-s>", mode = "c", function() require("flash").toggle() end, desc = "Flash: alternar en búsqueda" },
+      {
+        "s",
+        mode = { "n", "x", "o" },
+        function()
+          require("flash").jump()
+        end,
+        desc = "Flash: saltar",
+      },
+      {
+        "S",
+        mode = { "n", "x", "o" },
+        function()
+          require("flash").treesitter()
+        end,
+        desc = "Flash: Treesitter",
+      },
+      {
+        "r",
+        mode = "o",
+        function()
+          require("flash").remote()
+        end,
+        desc = "Flash: remoto",
+      },
+      {
+        "R",
+        mode = { "o", "x" },
+        function()
+          require("flash").treesitter_search()
+        end,
+        desc = "Flash: búsqueda Treesitter",
+      },
+      {
+        "<C-s>",
+        mode = "c",
+        function()
+          require("flash").toggle()
+        end,
+        desc = "Flash: alternar en búsqueda",
+      },
     },
   },
 
@@ -82,7 +117,11 @@ return {
       { "<leader>xx", "<cmd>Trouble diagnostics toggle<CR>", desc = "Diagnósticos del proyecto" },
       { "<leader>xX", "<cmd>Trouble diagnostics toggle filter.buf=0<CR>", desc = "Diagnósticos del buffer" },
       { "<leader>xs", "<cmd>Trouble symbols toggle focus=false<CR>", desc = "Símbolos" },
-      { "<leader>xl", "<cmd>Trouble lsp toggle focus=false win.position=right<CR>", desc = "Definiciones / referencias LSP" },
+      {
+        "<leader>xl",
+        "<cmd>Trouble lsp toggle focus=false win.position=right<CR>",
+        desc = "Definiciones / referencias LSP",
+      },
       { "<leader>xL", "<cmd>Trouble loclist toggle<CR>", desc = "Lista de ubicaciones" },
       { "<leader>xQ", "<cmd>Trouble qflist toggle<CR>", desc = "Lista quickfix" },
     },
@@ -94,10 +133,34 @@ return {
     event = "BufReadPre",
     opts = {},
     keys = {
-      { "<leader>Sr", function() require("persistence").load() end, desc = "Restaurar sesión del directorio" },
-      { "<leader>Ss", function() require("persistence").select() end, desc = "Seleccionar sesión" },
-      { "<leader>Sl", function() require("persistence").load({ last = true }) end, desc = "Restaurar última sesión" },
-      { "<leader>Sd", function() require("persistence").stop() end, desc = "No guardar sesión al salir" },
+      {
+        "<leader>Sr",
+        function()
+          require("persistence").load()
+        end,
+        desc = "Restaurar sesión del directorio",
+      },
+      {
+        "<leader>Ss",
+        function()
+          require("persistence").select()
+        end,
+        desc = "Seleccionar sesión",
+      },
+      {
+        "<leader>Sl",
+        function()
+          require("persistence").load({ last = true })
+        end,
+        desc = "Restaurar última sesión",
+      },
+      {
+        "<leader>Sd",
+        function()
+          require("persistence").stop()
+        end,
+        desc = "No guardar sesión al salir",
+      },
     },
   },
 }

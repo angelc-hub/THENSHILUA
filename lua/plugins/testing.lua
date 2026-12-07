@@ -17,14 +17,62 @@ return {
   "nvim-neotest/neotest",
   dependencies = deps,
   keys = {
-    { "<leader>Tr", function() require("neotest").run.run() end, desc = "Ejecutar test cercano" },
-    { "<leader>Tf", function() require("neotest").run.run(vim.fn.expand("%")) end, desc = "Ejecutar archivo de tests" },
-    { "<leader>Td", function() require("neotest").run.run({ strategy = "dap" }) end, desc = "Depurar test cercano" },
-    { "<leader>Tl", function() require("neotest").run.run_last() end, desc = "Repetir último test" },
-    { "<leader>Ts", function() require("neotest").summary.toggle() end, desc = "Resumen de tests" },
-    { "<leader>To", function() require("neotest").output.open({ enter = true, auto_close = true }) end, desc = "Salida del test" },
-    { "<leader>TO", function() require("neotest").output_panel.toggle() end, desc = "Panel de salida" },
-    { "<leader>TS", function() require("neotest").run.stop() end, desc = "Detener test" },
+    {
+      "<leader>Tr",
+      function()
+        require("neotest").run.run()
+      end,
+      desc = "Ejecutar test cercano",
+    },
+    {
+      "<leader>Tf",
+      function()
+        require("neotest").run.run(vim.fn.expand("%"))
+      end,
+      desc = "Ejecutar archivo de tests",
+    },
+    {
+      "<leader>Td",
+      function()
+        require("neotest").run.run({ strategy = "dap" })
+      end,
+      desc = "Depurar test cercano",
+    },
+    {
+      "<leader>Tl",
+      function()
+        require("neotest").run.run_last()
+      end,
+      desc = "Repetir último test",
+    },
+    {
+      "<leader>Ts",
+      function()
+        require("neotest").summary.toggle()
+      end,
+      desc = "Resumen de tests",
+    },
+    {
+      "<leader>To",
+      function()
+        require("neotest").output.open({ enter = true, auto_close = true })
+      end,
+      desc = "Salida del test",
+    },
+    {
+      "<leader>TO",
+      function()
+        require("neotest").output_panel.toggle()
+      end,
+      desc = "Panel de salida",
+    },
+    {
+      "<leader>TS",
+      function()
+        require("neotest").run.stop()
+      end,
+      desc = "Detener test",
+    },
   },
   config = function()
     local list = {}

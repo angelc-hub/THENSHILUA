@@ -22,7 +22,7 @@ if not (vim.uv or vim.loop).fs_stat(lazypath) then
   if vim.v.shell_error ~= 0 then
     vim.api.nvim_echo({
       { "No se pudo clonar lazy.nvim:\n", "ErrorMsg" },
-      { out,                              "WarningMsg" },
+      { out, "WarningMsg" },
       { "\nPulsa una tecla para salir." },
     }, true, {})
     vim.fn.getchar()

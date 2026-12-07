@@ -26,15 +26,71 @@ return {
 
       -- Letras en estilo "ANSI Shadow" (cada fila de una letra tiene el mismo ancho)
       local glyphs = {
-        T = { "████████╗", "╚══██╔══╝", "   ██║   ", "   ██║   ", "   ██║   ", "   ╚═╝   " },
-        H = { "██╗  ██╗", "██║  ██║", "███████║", "██╔══██║", "██║  ██║", "╚═╝  ╚═╝" },
-        E = { "███████╗", "██╔════╝", "█████╗  ", "██╔══╝  ", "███████╗", "╚══════╝" },
-        N = { "███╗   ██╗", "████╗  ██║", "██╔██╗ ██║", "██║╚██╗██║", "██║ ╚████║", "╚═╝  ╚═══╝" },
-        S = { "███████╗", "██╔════╝", "███████╗", "╚════██║", "███████║", "╚══════╝" },
+        T = {
+          "████████╗",
+          "╚══██╔══╝",
+          "   ██║   ",
+          "   ██║   ",
+          "   ██║   ",
+          "   ╚═╝   ",
+        },
+        H = {
+          "██╗  ██╗",
+          "██║  ██║",
+          "███████║",
+          "██╔══██║",
+          "██║  ██║",
+          "╚═╝  ╚═╝",
+        },
+        E = {
+          "███████╗",
+          "██╔════╝",
+          "█████╗  ",
+          "██╔══╝  ",
+          "███████╗",
+          "╚══════╝",
+        },
+        N = {
+          "███╗   ██╗",
+          "████╗  ██║",
+          "██╔██╗ ██║",
+          "██║╚██╗██║",
+          "██║ ╚████║",
+          "╚═╝  ╚═══╝",
+        },
+        S = {
+          "███████╗",
+          "██╔════╝",
+          "███████╗",
+          "╚════██║",
+          "███████║",
+          "╚══════╝",
+        },
         I = { "██╗", "██║", "██║", "██║", "██║", "╚═╝" },
-        L = { "██╗     ", "██║     ", "██║     ", "██║     ", "███████╗", "╚══════╝" },
-        U = { "██╗   ██╗", "██║   ██║", "██║   ██║", "██║   ██║", "╚██████╔╝", " ╚═════╝ " },
-        A = { " █████╗ ", "██╔══██╗", "███████║", "██╔══██║", "██║  ██║", "╚═╝  ╚═╝" },
+        L = {
+          "██╗     ",
+          "██║     ",
+          "██║     ",
+          "██║     ",
+          "███████╗",
+          "╚══════╝",
+        },
+        U = {
+          "██╗   ██╗",
+          "██║   ██║",
+          "██║   ██║",
+          "██║   ██║",
+          "╚██████╔╝",
+          " ╚═════╝ ",
+        },
+        A = {
+          " █████╗ ",
+          "██╔══██╗",
+          "███████║",
+          "██╔══██║",
+          "██║  ██║",
+          "╚═╝  ╚═╝",
+        },
       }
       local word = { "T", "H", "E", "N", "S", "H", "I", "L", "U", "A" }
       local header = {}
@@ -53,7 +109,11 @@ return {
       dashboard.section.buttons.val = {
         dashboard.button("f", "▸  Buscar archivos", "<cmd>Telescope find_files<CR>"),
         dashboard.button("p", "▸  Proyectos recientes", "<cmd>Telescope projects<CR>"),
-        dashboard.button("s", "▸  Restaurar última sesión", "<cmd>lua require('persistence').load({ last = true })<CR>"),
+        dashboard.button(
+          "s",
+          "▸  Restaurar última sesión",
+          "<cmd>lua require('persistence').load({ last = true })<CR>"
+        ),
         dashboard.button("g", "▸  Buscar texto en el proyecto", "<cmd>Telescope live_grep<CR>"),
         dashboard.button(
           "c",
@@ -187,8 +247,21 @@ return {
       scope = { enabled = true, show_start = false, show_end = false },
       exclude = {
         filetypes = {
-          "alpha", "help", "lazy", "mason", "NvimTree", "toggleterm", "trouble", "Avante", "AvanteInput",
-          "dapui_scopes", "dapui_breakpoints", "dapui_stacks", "dapui_watches", "dapui_console", "dap-repl",
+          "alpha",
+          "help",
+          "lazy",
+          "mason",
+          "NvimTree",
+          "toggleterm",
+          "trouble",
+          "Avante",
+          "AvanteInput",
+          "dapui_scopes",
+          "dapui_breakpoints",
+          "dapui_stacks",
+          "dapui_watches",
+          "dapui_console",
+          "dap-repl",
           "neotest-summary",
         },
       },

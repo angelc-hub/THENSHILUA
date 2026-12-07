@@ -15,7 +15,19 @@ au("TextYankPost", {
 -- Cerrar ventanas auxiliares con q
 au("FileType", {
   group = group("close_with_q"),
-  pattern = { "help", "qf", "man", "notify", "checkhealth", "lspinfo", "startuptime", "dap-float", "query", "neotest-output", "neotest-summary" },
+  pattern = {
+    "help",
+    "qf",
+    "man",
+    "notify",
+    "checkhealth",
+    "lspinfo",
+    "startuptime",
+    "dap-float",
+    "query",
+    "neotest-output",
+    "neotest-summary",
+  },
   callback = function(ev)
     vim.bo[ev.buf].buflisted = false
     vim.keymap.set("n", "q", "<cmd>close<CR>", { buffer = ev.buf, silent = true, desc = "Cerrar ventana" })
