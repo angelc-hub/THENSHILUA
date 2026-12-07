@@ -51,7 +51,11 @@ M.languages = {
     linters = { python = { "ruff" } },
     dap = { "python" },
     neotest = {
-      { repo = "nvim-neotest/neotest-python", module = "neotest-python", opts = { runner = "pytest", dap = { justMyCode = false } } },
+      {
+        repo = "nvim-neotest/neotest-python",
+        module = "neotest-python",
+        opts = { runner = "pytest", dap = { justMyCode = false } },
+      },
     },
   },
 
@@ -86,7 +90,11 @@ M.languages = {
       { repo = "marilari88/neotest-vitest", module = "neotest-vitest", opts = {} },
     },
   },
-
+  -- Prisma: LSP oficial; el formateo lo hace el propio servidor (conform usa lsp_format = "fallback")
+  prisma = {
+    parsers = { "prisma" },
+    lsp = { prismals = {} },
+  },
   -- Java: jdtls lo gestiona nvim-jdtls (ver lsp.lua); pruebas con <leader>jt / <leader>jn
   java = {
     parsers = { "java" },
@@ -167,12 +175,24 @@ local function merge_list(field)
   return out
 end
 
-function M.lsp_servers() return merge_map("lsp") end
-function M.parsers() return merge_list("parsers") end
-function M.tools() return merge_list("tools") end
-function M.dap_adapters() return merge_list("dap") end
-function M.formatters_by_ft() return merge_map("formatters") end
-function M.linters_by_ft() return merge_map("linters") end
+function M.lsp_servers()
+  return merge_map("lsp")
+end
+function M.parsers()
+  return merge_list("parsers")
+end
+function M.tools()
+  return merge_list("tools")
+end
+function M.dap_adapters()
+  return merge_list("dap")
+end
+function M.formatters_by_ft()
+  return merge_map("formatters")
+end
+function M.linters_by_ft()
+  return merge_map("linters")
+end
 
 function M.neotest_adapters()
   local seen, out = {}, {}
@@ -184,7 +204,9 @@ function M.neotest_adapters()
       end
     end
   end
-  table.sort(out, function(x, y) return x.repo < y.repo end)
+  table.sort(out, function(x, y)
+    return x.repo < y.repo
+  end)
   return out
 end
 
