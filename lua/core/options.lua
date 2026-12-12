@@ -1,4 +1,4 @@
--- THENSHILUA · opciones base
+-- TENSHILUA · opciones base
 local o = vim.opt
 
 -- nvim-tree reemplaza a netrw
@@ -25,9 +25,7 @@ o.list = true
 o.listchars = { tab = "» ", trail = "·", nbsp = "␣" }
 o.fillchars = { eob = " " }
 o.shortmess:append("sI")
-if vim.fn.has("nvim-0.11") == 1 then
-  o.winborder = "rounded"
-end
+o.winborder = "rounded" -- Neovim 0.11+ (init.lua ya comprueba la versión)
 
 -- Indentación
 o.expandtab = true

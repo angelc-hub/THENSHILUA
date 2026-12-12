@@ -3,7 +3,7 @@
 -- │ · Sin API keys / sin Node / sin sesión de Copilot → arranque SILENCIOSO│
 -- │ · Los avisos solo aparecen cuando TÚ intentas usar la función          │
 -- ╰───────────────────────────────────────────────────────────────────────╯
-local title = "THENSHILUA · IA"
+local title = "TENSHILUA · IA"
 local function notify(msg, level)
   vim.notify(msg, level or vim.log.levels.INFO, { title = title })
 end
@@ -13,15 +13,24 @@ local function has_env(name)
   return v ~= nil and v ~= ""
 end
 
+-- Una línea del .env: `NOMBRE=valor` o `export NOMBRE=valor`. Devuelve nil si no es una asignación.
+local function parse_env_line(line)
+  local key, value = line:match("^%s*export%s+([%w_]+)%s*=%s*(.-)%s*$")
+  if key then
+    return key, value
+  end
+  return line:match("^%s*([%w_]+)%s*=%s*(.-)%s*$")
+end
+
 -- Carga ~/.config/nvim/.env (ignorado por git) sin pisar variables ya exportadas en el shell.
--- Formato por línea: NOMBRE=valor
+-- Las variables vacías se ignoran, así que copiar .env.example tal cual es seguro.
 local function load_dotenv()
   local f = io.open(vim.fn.stdpath("config") .. "/.env", "r")
   if not f then
     return
   end
   for line in f:lines() do
-    local key, value = line:match("^%s*([%w_]+)%s*=%s*(.-)%s*$")
+    local key, value = parse_env_line(line)
     if key and value ~= "" and not has_env(key) then
       value = value:gsub('^"(.*)"$', "%1"):gsub("^'(.*)'$", "%1")
       vim.env[key] = value
@@ -32,9 +41,9 @@ end
 load_dotenv()
 
 -- Node para Copilot. Con nvm/fnm/asdf el `node` del PATH puede cambiar por proyecto (.nvmrc);
--- THENSHILUA_COPILOT_NODE fija una ruta estable (p. ej. /opt/homebrew/bin/node) para Copilot.
+-- TENSHILUA_COPILOT_NODE fija una ruta estable (p. ej. /opt/homebrew/bin/node) para Copilot.
 local function copilot_node()
-  local custom = os.getenv("THENSHILUA_COPILOT_NODE")
+  local custom = os.getenv("TENSHILUA_COPILOT_NODE")
   return (custom and custom ~= "") and custom or "node"
 end
 local function node_ok()
@@ -49,17 +58,20 @@ local cloud = {
   { name = "openrouter", env = "OPENROUTER_API_KEY" },
 }
 
+-- Comprueba si Ollama responde (solo se llama cuando el usuario usa la IA, nunca al arrancar).
+-- `NUL` en Windows y `/dev/null` en el resto para descartar el cuerpo de la respuesta.
+local null_device = vim.fn.has("win32") == 1 and "NUL" or "/dev/null"
 local function ollama_running()
   local ok, res = pcall(function()
     return vim
-      .system({ "curl", "-s", "-m", "1", "-o", "/dev/null", "-w", "%{http_code}", "http://127.0.0.1:11434" }, { text = true })
+      .system({ "curl", "-s", "-m", "1", "-o", null_device, "-w", "%{http_code}", "http://127.0.0.1:11434" }, { text = true })
       :wait(1500)
   end)
   return ok and res and res.code == 0 and tostring(res.stdout):match("200") ~= nil
 end
 
 -- Elección del usuario (proveedor), global para todos los proyectos
-local state_file = vim.fn.stdpath("state") .. "/thenshilua_ai.json"
+local state_file = vim.fn.stdpath("state") .. "/tenshilua_ai.json"
 local function read_state()
   local f = io.open(state_file, "r")
   if not f then
@@ -87,9 +99,9 @@ local function available(name)
   return name == "ollama" and ollama_running()
 end
 
---- Orden: THENSHILUA_AI_PROVIDER → última elección guardada → primer proveedor con clave → Ollama.
+--- Orden: TENSHILUA_AI_PROVIDER → última elección guardada → primer proveedor con clave → Ollama.
 local function resolve_provider()
-  local forced = os.getenv("THENSHILUA_AI_PROVIDER")
+  local forced = os.getenv("TENSHILUA_AI_PROVIDER")
   if forced and forced ~= "" and available(forced) then
     return forced
   end
@@ -110,7 +122,7 @@ end
 
 local function warn_missing()
   notify(
-    "Avante no tiene credenciales. Exporta una de estas variables y reinicia Neovim:\n"
+    "Avante no tiene credenciales. Exporta una de estas variables (o ponla en ~/.config/nvim/.env) y reinicia Neovim:\n"
       .. "  ANTHROPIC_API_KEY · OPENAI_API_KEY · GEMINI_API_KEY · OPENROUTER_API_KEY\n"
       .. "(o inicia Ollama en http://127.0.0.1:11434).",
     vim.log.levels.WARN
@@ -128,13 +140,11 @@ local function switch_provider(name)
   local st = read_state()
   st.provider = name
   write_state(st)
-  vim.g.thenshilua_ai_provider = name
-  local forced = os.getenv("THENSHILUA_AI_PROVIDER")
+  vim.g.tenshilua_ai_provider = name
+  local forced = os.getenv("TENSHILUA_AI_PROVIDER")
   if forced and forced ~= "" and forced ~= name then
     notify(
-      "THENSHILUA_AI_PROVIDER="
-        .. forced
-        .. " en tu .env gana al reiniciar. Bórralo para que se recuerde tu elección.",
+      "TENSHILUA_AI_PROVIDER=" .. forced .. " en tu .env gana al reiniciar. Bórralo para que se recuerde tu elección.",
       vim.log.levels.WARN
     )
   end
@@ -168,14 +178,15 @@ local function pick_provider()
   end)
 end
 
--- Ejecuta una acción de Avante SOLO si hay proveedor; carga el plugin bajo demanda
+-- Ejecuta una acción de Avante SOLO si hay proveedor; carga el plugin bajo demanda.
+-- Primero intenta la función de avante.api; si no existe (o no es una función simple), usa el comando :Avante*.
 local function avante(fn_name, cmd)
   return function()
     local provider = resolve_provider()
     if not provider then
       return warn_missing()
     end
-    vim.g.thenshilua_ai_provider = provider
+    vim.g.tenshilua_ai_provider = provider
     require("lazy").load({ plugins = { "avante.nvim" } })
     local ok, api = pcall(require, "avante.api")
     local done = ok and fn_name and type(api[fn_name]) == "function" and pcall(api[fn_name])
@@ -188,21 +199,21 @@ local function avante(fn_name, cmd)
   end
 end
 
--- Estado inicial de Copilot (THENSHILUA_COPILOT=0 lo arranca desactivado)
-vim.g.thenshilua_copilot_off = os.getenv("THENSHILUA_COPILOT") == "0"
+-- Estado inicial de Copilot (TENSHILUA_COPILOT=0 lo arranca desactivado)
+vim.g.tenshilua_copilot_off = os.getenv("TENSHILUA_COPILOT") == "0"
 
 local function copilot_toggle()
   if not node_ok() then
     return notify("Copilot requiere Node.js (>= 20) en el PATH.", vim.log.levels.WARN)
   end
   require("lazy").load({ plugins = { "copilot.lua" } })
-  if vim.g.thenshilua_copilot_off then
+  if vim.g.tenshilua_copilot_off then
     pcall(vim.cmd, "Copilot enable")
-    vim.g.thenshilua_copilot_off = false
+    vim.g.tenshilua_copilot_off = false
     notify("Copilot activado")
   else
     pcall(vim.cmd, "Copilot disable")
-    vim.g.thenshilua_copilot_off = true
+    vim.g.tenshilua_copilot_off = true
     notify("Copilot desactivado")
   end
 end
@@ -215,7 +226,7 @@ local function ai_status()
     "Node.js: " .. node,
     "Copilot: "
       .. (
-        vim.g.thenshilua_copilot_off and "desactivado"
+        vim.g.tenshilua_copilot_off and "desactivado"
         or (package.loaded["copilot"] and "activo" or "sin cargar (se carga al escribir)")
       ),
   }
@@ -247,7 +258,7 @@ return {
     config = function()
       -- Sin Node.js: no hacemos nada (ni errores ni popups)
       if not node_ok() then
-        vim.g.thenshilua_copilot_off = true
+        vim.g.tenshilua_copilot_off = true
         return
       end
       local ok, copilot = pcall(require, "copilot")
@@ -269,6 +280,19 @@ return {
             dismiss = "<C-]>",
           },
         },
+        -- No sugerir en archivos que suelen contener secretos (.env, claves, certificados)
+        should_attach = function(_, bufname)
+          -- Mismas comprobaciones que el valor por defecto de copilot.lua…
+          if not vim.bo.buflisted or vim.bo.buftype ~= "" then
+            return false
+          end
+          -- …más la exclusión de secretos
+          local name = vim.fn.fnamemodify(bufname, ":t")
+          if name == ".env" or vim.startswith(name, ".env.") or name:match("%.pem$") or name:match("%.key$") then
+            return false
+          end
+          return true
+        end,
         filetypes = {
           yaml = true,
           markdown = true,
@@ -282,15 +306,15 @@ return {
         },
         copilot_node_command = copilot_node(),
         logger = {
-          -- Silencioso por defecto; THENSHILUA_COPILOT_DEBUG=1 muestra errores del servidor para diagnosticar
-          print_log_level = has_env("THENSHILUA_COPILOT_DEBUG") and vim.log.levels.WARN or vim.log.levels.OFF,
+          -- Silencioso por defecto; TENSHILUA_COPILOT_DEBUG=1 muestra errores del servidor para diagnosticar
+          print_log_level = has_env("TENSHILUA_COPILOT_DEBUG") and vim.log.levels.WARN or vim.log.levels.OFF,
         },
       })
       if not ok_setup then
-        vim.g.thenshilua_copilot_off = true
+        vim.g.tenshilua_copilot_off = true
         return
       end
-      if vim.g.thenshilua_copilot_off then
+      if vim.g.tenshilua_copilot_off then
         pcall(vim.cmd, "Copilot disable")
       end
     end,
@@ -324,7 +348,8 @@ return {
         { desc = "IA: preguntar (también sobre la selección)" }
       )
       map({ "n", "v" }, "<leader>ae", avante("edit", "AvanteEdit"), { desc = "IA: editar selección (diff)" })
-      map("n", "<leader>at", avante("toggle", "Avante toggle"), { desc = "IA: abrir/cerrar chat de Avante" })
+      -- El comando real es :AvanteToggle (no "Avante toggle")
+      map("n", "<leader>at", avante("toggle", "AvanteToggle"), { desc = "IA: abrir/cerrar chat de Avante" })
       map("n", "<leader>ar", avante("refresh", "AvanteRefresh"), { desc = "IA: refrescar respuesta" })
       map("n", "<leader>af", avante("focus", "AvanteFocus"), { desc = "IA: enfocar ventana de Avante" })
       -- Cambiar de proveedor / modelo sin tocar la configuración
@@ -342,7 +367,7 @@ return {
       if not provider then
         return warn_missing() -- plugin cargado pero sin setup: no hay tracebacks
       end
-      vim.g.thenshilua_ai_provider = provider
+      vim.g.tenshilua_ai_provider = provider
       local ok, err = pcall(function()
         require("avante").setup({
           provider = provider,
@@ -373,7 +398,7 @@ return {
           behaviour = { auto_suggestions = false, auto_apply_diff_after_generation = false },
           input = { provider = "native" },
           windows = { position = "right", width = 32 },
-          -- Teclas propias de Avante movidas para no chocar con THENSHILUA / which-key
+          -- Teclas propias de Avante movidas para no chocar con TENSHILUA / which-key
           mappings = {
             ask = "<leader>aa",
             edit = "<leader>ae",

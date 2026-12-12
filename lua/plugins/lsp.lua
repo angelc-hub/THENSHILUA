@@ -1,12 +1,13 @@
 -- LSP: servidores, herramientas y atajos. La lista de lenguajes sale de lua/stack/languages.lua.
 -- Java (nvim-jdtls) y Rust (rustaceanvim) gestionan su propio cliente y se configuran aquí.
 local languages = require("stack.languages")
-local has011 = vim.fn.has("nvim-0.11") == 1
 
--- jdtls reciente exige JDK 25 para el servidor; el proyecto puede seguir usando otro JDK.
--- Orden: THENSHILUA_JDTLS_JAVA_HOME → SDKMAN (25*) → /usr/libexec/java_home (macOS).
+-- JDK con el que se EJECUTA el servidor jdtls (el JDK de tu proyecto es independiente).
+-- El mínimo oficial de jdtls es JDK 21; si una versión nueva de jdtls pide uno más reciente,
+-- basta con apuntar TENSHILUA_JDTLS_JAVA_HOME a él.
+-- Orden: TENSHILUA_JDTLS_JAVA_HOME → SDKMAN (25*) → /usr/libexec/java_home -v 25 (macOS) → JAVA_HOME / PATH.
 local function jdtls_java_home()
-  local custom = os.getenv("THENSHILUA_JDTLS_JAVA_HOME")
+  local custom = os.getenv("TENSHILUA_JDTLS_JAVA_HOME")
   if custom and custom ~= "" then
     return custom
   end
@@ -33,7 +34,7 @@ local function java_start()
     vim.notify(
       "jdtls no está instalado: ejecuta :Mason (mason-tool-installer lo instala al arrancar).",
       vim.log.levels.WARN,
-      { title = "THENSHILUA · Java" }
+      { title = "TENSHILUA · Java" }
     )
     return
   end
@@ -41,7 +42,13 @@ local function java_start()
     0,
     { "gradlew", "mvnw", "pom.xml", "build.gradle", "build.gradle.kts", "settings.gradle", ".git" }
   ) or vim.fn.getcwd()
-  local workspace = vim.fn.stdpath("cache") .. "/jdtls/" .. vim.fn.fnamemodify(root, ":p:h:t")
+  -- Un workspace por proyecto: nombre de la carpeta + hash de la ruta completa (evita choques entre
+  -- dos proyectos con el mismo nombre en rutas distintas).
+  local workspace = vim.fn.stdpath("cache")
+    .. "/jdtls/"
+    .. vim.fn.fnamemodify(root, ":p:h:t")
+    .. "-"
+    .. vim.fn.sha256(root):sub(1, 8)
   local pkgs = vim.fn.stdpath("data") .. "/mason/packages"
 
   -- Lombok: jdtls necesita el agente para entender @Data, @Getter, @Builder, etc.
@@ -55,7 +62,8 @@ local function java_start()
   -- JDK con el que corre el servidor (no cambia el Java de tu proyecto)
   local java_home = jdtls_java_home()
 
-  -- Bundles de depuración y test (los instala mason-nvim-dap: javadbg / javatest)
+  -- Bundles de depuración y test (paquetes java-debug-adapter y java-test de Mason; los instala
+  -- mason-tool-installer al arrancar). La primera vez, reabre el archivo Java cuando terminen de instalarse.
   local bundles =
     vim.fn.glob(pkgs .. "/java-debug-adapter/extension/server/com.microsoft.java.debug.plugin-*.jar", true, true)
   for _, jar in ipairs(vim.fn.glob(pkgs .. "/java-test/extension/server/*.jar", true, true)) do
@@ -127,7 +135,7 @@ return {
 
       -- Atajos al adjuntar cualquier cliente LSP
       vim.api.nvim_create_autocmd("LspAttach", {
-        group = vim.api.nvim_create_augroup("thenshilua_lsp_attach", { clear = true }),
+        group = vim.api.nvim_create_augroup("tenshilua_lsp_attach", { clear = true }),
         callback = function(ev)
           local function m(mode, lhs, rhs, desc)
             vim.keymap.set(mode, lhs, rhs, { buffer = ev.buf, desc = desc })
@@ -178,7 +186,8 @@ return {
         automatic_enable = false, -- los habilitamos nosotros abajo (jdtls y rust-analyzer van aparte)
       })
 
-      -- Herramientas: formateadores, linters, jdtls, rust-analyzer… (los adaptadores DAP los instala dap.lua)
+      -- Herramientas: formateadores, linters, jdtls, rust-analyzer y los adaptadores DAP
+      -- (debugpy, js-debug-adapter, delve, codelldb, java-debug-adapter, java-test): todo sale de languages.tools().
       require("mason-tool-installer").setup({
         ensure_installed = languages.tools(),
         run_on_start = true,
@@ -188,13 +197,8 @@ return {
 
       local caps = require("blink.cmp").get_lsp_capabilities()
       for name, cfg in pairs(servers) do
-        cfg = vim.tbl_deep_extend("force", { capabilities = caps }, cfg)
-        if has011 then
-          vim.lsp.config(name, cfg)
-          vim.lsp.enable(name)
-        else
-          require("lspconfig")[name].setup(cfg)
-        end
+        vim.lsp.config(name, vim.tbl_deep_extend("force", { capabilities = caps }, cfg))
+        vim.lsp.enable(name)
       end
     end,
   },
@@ -213,7 +217,7 @@ return {
     dependencies = { "saghen/blink.cmp" },
     config = function()
       vim.api.nvim_create_autocmd("FileType", {
-        group = vim.api.nvim_create_augroup("thenshilua_jdtls", { clear = true }),
+        group = vim.api.nvim_create_augroup("tenshilua_jdtls", { clear = true }),
         pattern = "java",
         callback = java_start,
       })

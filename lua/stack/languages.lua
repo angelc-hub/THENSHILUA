@@ -1,5 +1,5 @@
 -- ╭───────────────────────────────────────────────────────────────────────╮
--- │ THENSHILUA · fuente única de verdad de lenguajes                      │
+-- │ TENSHILUA · fuente única de verdad de lenguajes                      │
 -- │ Para añadir un lenguaje basta con agregar una entrada a M.languages.  │
 -- │ Campos (todos opcionales):                                            │
 -- │   parsers    parsers de Treesitter                                    │
@@ -7,13 +7,25 @@
 -- │   tools      paquetes de Mason (formateadores, linters, jdtls, ...)   │
 -- │   formatters { filetype = { "conform", ... } }                        │
 -- │   linters    { filetype = { "nvim-lint", ... } }                      │
--- │   dap        adaptadores de mason-nvim-dap                            │
+-- │   dap        adaptadores de mason-nvim-dap (su paquete de Mason se    │
+-- │              instala solo al arrancar: no hace falta ponerlo en tools)│
 -- │   neotest    { { repo = "...", module = "...", opts = {} } }          │
+-- │              (raw = true si el módulo ya ES el adaptador)             │
 -- ╰───────────────────────────────────────────────────────────────────────╯
 local M = {}
 
 local web_fmt = { "prettierd", "prettier", stop_after_first = true }
 local ts_hints = { includeInlayParameterNameHints = "literals" }
+
+-- Adaptador de mason-nvim-dap → paquete de Mason que lo instala
+local dap_packages = {
+  python = "debugpy",
+  js = "js-debug-adapter",
+  delve = "delve",
+  codelldb = "codelldb",
+  javadbg = "java-debug-adapter",
+  javatest = "java-test",
+}
 
 M.languages = {
   -- Base: Lua, shell, docs y datos
@@ -126,7 +138,8 @@ M.languages = {
     formatters = { rust = { "rustfmt" } }, -- rustfmt viene con rustup
     dap = { "codelldb" },
     neotest = {
-      { repo = "rouge8/neotest-rust", module = "neotest-rust", opts = {} }, -- requiere cargo-nextest
+      -- Adaptador oficial de rustaceanvim (usa rust-analyzer; no requiere cargo-nextest)
+      { repo = "mrcjkb/rustaceanvim", module = "rustaceanvim.neotest", raw = true },
     },
   },
 
@@ -167,20 +180,43 @@ M.languages = {
 ---------------------------------------------------------------------------
 -- Agregadores (usados por lsp, coding, dap y testing)
 ---------------------------------------------------------------------------
+
+-- Orden alfabético: el resultado no depende del orden interno de `pairs`
+local function language_names()
+  local names = vim.tbl_keys(M.languages)
+  table.sort(names)
+  return names
+end
+
+-- Une un campo tipo mapa. Si dos lenguajes definen la misma clave con valores distintos, gana el último
+-- (en orden alfabético) y se avisa, para que no sea una sorpresa silenciosa.
 local function merge_map(field)
-  local out = {}
-  for _, lang in pairs(M.languages) do
-    for k, v in pairs(lang[field] or {}) do
+  local out, owner = {}, {}
+  for _, name in ipairs(language_names()) do
+    for k, v in pairs(M.languages[name][field] or {}) do
+      if out[k] ~= nil and not vim.deep_equal(out[k], v) then
+        local msg = ("languages.lua: '%s.%s' choca con la definición de '%s'; gana '%s'."):format(
+          name,
+          k,
+          owner[k],
+          name
+        )
+        vim.schedule(function()
+          vim.notify(msg, vim.log.levels.WARN, { title = "TENSHILUA" })
+        end)
+      end
       out[k] = vim.deepcopy(v)
+      owner[k] = name
     end
   end
   return out
 end
 
+-- Une un campo tipo lista, sin duplicados y ordenado
 local function merge_list(field)
   local seen, out = {}, {}
-  for _, lang in pairs(M.languages) do
-    for _, v in ipairs(lang[field] or {}) do
+  for _, name in ipairs(language_names()) do
+    for _, v in ipairs(M.languages[name][field] or {}) do
       if not seen[v] then
         seen[v] = true
         out[#out + 1] = v
@@ -197,9 +233,6 @@ end
 function M.parsers()
   return merge_list("parsers")
 end
-function M.tools()
-  return merge_list("tools")
-end
 function M.dap_adapters()
   return merge_list("dap")
 end
@@ -210,10 +243,31 @@ function M.linters_by_ft()
   return merge_map("linters")
 end
 
+--- Paquetes de Mason que instala mason-tool-installer al arrancar:
+--- las `tools` declaradas + el paquete de cada adaptador DAP (debugpy, js-debug-adapter, delve, ...).
+--- Así Java ya tiene sus bundles de debug/test aunque nunca se haya pulsado una tecla de DAP.
+function M.tools()
+  local seen, out = {}, {}
+  local function add(pkg)
+    if not seen[pkg] then
+      seen[pkg] = true
+      out[#out + 1] = pkg
+    end
+  end
+  for _, pkg in ipairs(merge_list("tools")) do
+    add(pkg)
+  end
+  for _, adapter in ipairs(M.dap_adapters()) do
+    add(dap_packages[adapter] or adapter)
+  end
+  table.sort(out)
+  return out
+end
+
 function M.neotest_adapters()
   local seen, out = {}, {}
-  for _, lang in pairs(M.languages) do
-    for _, a in ipairs(lang.neotest or {}) do
+  for _, name in ipairs(language_names()) do
+    for _, a in ipairs(M.languages[name].neotest or {}) do
       if not seen[a.repo] then
         seen[a.repo] = true
         out[#out + 1] = a

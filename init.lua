@@ -1,7 +1,20 @@
 -- ╭──────────────────────────────────────────────╮
--- │  THENSHILUA · Neovim IDE (lazy.nvim)         │
--- │  Requiere Neovim 0.10+ (recomendado 0.11+)   │
+-- │  TENSHILUA · Neovim IDE (lazy.nvim)         │
+-- │  Requiere Neovim 0.11+ (probado con 0.12)    │
 -- ╰──────────────────────────────────────────────╯
+
+-- Versión mínima: se comprueba ANTES de tocar nada más para dar un mensaje claro en lugar de errores sueltos
+if vim.fn.has("nvim-0.11") == 0 then
+  local v = vim.version()
+  vim.api.nvim_echo({
+    {
+      ("TENSHILUA requiere Neovim 0.11 o superior (tienes %d.%d.%d).\n"):format(v.major, v.minor, v.patch),
+      "ErrorMsg",
+    },
+  }, true, {})
+  return
+end
+
 vim.loader.enable()
 
 -- El leader debe definirse ANTES de cargar atajos o plugins

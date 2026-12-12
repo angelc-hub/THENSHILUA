@@ -55,7 +55,7 @@ return {
     },
     config = function(_, opts)
       require("blink.cmp").setup(opts)
-      local grp = vim.api.nvim_create_augroup("thenshilua_blink_copilot", { clear = true })
+      local grp = vim.api.nvim_create_augroup("tenshilua_blink_copilot", { clear = true })
       vim.api.nvim_create_autocmd("User", {
         group = grp,
         pattern = "BlinkCmpMenuOpen",
@@ -73,7 +73,6 @@ return {
     end,
   },
 
-  -- ── Treesitter (rama master: estable, solo requiere compilador C) ────
   -- ── Treesitter (rama main: compatible con Neovim 0.11/0.12) ──────────
   {
     "nvim-treesitter/nvim-treesitter",
@@ -85,7 +84,7 @@ return {
       require("nvim-treesitter").install(languages.parsers()) -- asíncrono; omite los ya instalados
 
       vim.api.nvim_create_autocmd("FileType", {
-        group = vim.api.nvim_create_augroup("thenshilua_treesitter", { clear = true }),
+        group = vim.api.nvim_create_augroup("tenshilua_treesitter", { clear = true }),
         callback = function(ev)
           if not pcall(vim.treesitter.start, ev.buf) then
             return -- sin parser para este filetype
@@ -97,6 +96,7 @@ return {
       })
     end,
   },
+
   -- ── Formateo ─────────────────────────────────────────────────────────
   {
     "stevearc/conform.nvim",
@@ -118,7 +118,7 @@ return {
           vim.notify(
             "Formateo al guardar: " .. (vim.g.disable_autoformat and "OFF" or "ON"),
             vim.log.levels.INFO,
-            { title = "THENSHILUA" }
+            { title = "TENSHILUA" }
           )
         end,
         desc = "Alternar formateo al guardar",
@@ -179,7 +179,7 @@ return {
       end
 
       vim.api.nvim_create_autocmd({ "BufReadPost", "BufWritePost", "InsertLeave" }, {
-        group = vim.api.nvim_create_augroup("thenshilua_lint", { clear = true }),
+        group = vim.api.nvim_create_augroup("tenshilua_lint", { clear = true }),
         callback = run,
       })
     end,

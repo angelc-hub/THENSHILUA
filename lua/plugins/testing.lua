@@ -1,4 +1,5 @@
 -- Pruebas con neotest. Los adaptadores salen de lua/stack/languages.lua (Python, JS/TS, Rust, Go).
+-- Rust usa el adaptador oficial de rustaceanvim (raw = true: el módulo ya es el adaptador).
 -- Java: usa nvim-jdtls (<leader>jt / <leader>jn).
 local languages = require("stack.languages")
 local adapters = languages.neotest_adapters()
@@ -6,7 +7,6 @@ local adapters = languages.neotest_adapters()
 local deps = {
   "nvim-neotest/nvim-nio",
   "nvim-lua/plenary.nvim",
-  "antoinemadec/FixCursorHold.nvim",
   "nvim-treesitter/nvim-treesitter",
 }
 for _, a in ipairs(adapters) do
@@ -79,9 +79,13 @@ return {
     for _, a in ipairs(adapters) do
       local ok, mod = pcall(require, a.module)
       if ok then
-        local built, adapter = pcall(mod, a.opts or {})
-        if built then
-          list[#list + 1] = adapter
+        if a.raw then
+          list[#list + 1] = mod -- el módulo ya es un adaptador (p. ej. rustaceanvim.neotest)
+        else
+          local built, adapter = pcall(mod, a.opts or {})
+          if built then
+            list[#list + 1] = adapter
+          end
         end
       end
     end

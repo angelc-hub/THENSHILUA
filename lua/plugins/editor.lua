@@ -38,16 +38,28 @@ return {
     },
   },
 
-  -- ── Comentarios (gcc / gc{motion} / gbc / gb{motion}) ────────────────
+  -- ── Comentarios ──────────────────────────────────────────────────────
+  -- gcc / gc{motion} / gc (visual) son NATIVOS desde Neovim 0.10: ya no hace falta Comment.nvim.
+  -- Este plugin solo hace que el commentstring dependa de la zona del archivo según Treesitter
+  -- (p. ej. {/* … */} en JSX/TSX o <!-- … --> en el HTML de Astro).
   {
-    "numToStr/Comment.nvim",
-    event = { "BufReadPost", "BufNewFile" },
-    dependencies = { "JoosepAlviste/nvim-ts-context-commentstring" },
-    config = function()
-      require("ts_context_commentstring").setup({ enable_autocmd = false })
-      require("Comment").setup({
-        pre_hook = require("ts_context_commentstring.integrations.comment_nvim").create_pre_hook(),
-      })
+    "JoosepAlviste/nvim-ts-context-commentstring",
+    event = "VeryLazy",
+    opts = { enable_autocmd = false },
+    config = function(_, opts)
+      require("ts_context_commentstring").setup(opts)
+      local get_option = vim.filetype.get_option
+      vim.filetype.get_option = function(filetype, option)
+        if option == "commentstring" then
+          local ok, cs = pcall(function()
+            return require("ts_context_commentstring.internal").calculate_commentstring()
+          end)
+          if ok and cs then
+            return cs
+          end
+        end
+        return get_option(filetype, option)
+      end
     end,
   },
 
