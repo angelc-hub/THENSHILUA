@@ -1,6 +1,7 @@
 -- Depuración (DAP): Python (debugpy), JS/Node (js-debug), Rust/C++ (codelldb), Go (delve), Java (jdtls + java-debug).
 -- Java: nvim-jdtls inyecta la configuración DAP (ver lsp.lua) · Rust: rustaceanvim (:RustLsp debuggables).
-local languages = require("stack.languages")
+-- Los paquetes de Mason de cada adaptador se instalan al arrancar con mason-tool-installer (ver lsp.lua y
+-- languages.tools()), no al pulsar la primera tecla de debug: así jdtls ya tiene sus bundles en la primera sesión.
 
 return {
   "mfussenegger/nvim-dap",
@@ -147,11 +148,12 @@ return {
     vim.fn.sign_define("DapLogPoint", { text = "◉", texthl = "DiagnosticInfo" })
     vim.fn.sign_define("DapStopped", { text = "▶", texthl = "DiagnosticOk", linehl = "Visual" })
 
-    -- Adaptadores de languages.lua instalados con Mason.
-    -- Python, JS, Go y Java se configuran a mano abajo; el resto (p. ej. codelldb) usa el handler por defecto.
+    -- mason-nvim-dap solo CONFIGURA los adaptadores ya instalados (la instalación la hace mason-tool-installer
+    -- con los paquetes de languages.dap_adapters()). Python, JS, Go y Java se configuran a mano abajo;
+    -- el resto (p. ej. codelldb) usa el handler por defecto.
     local noop = function() end
     require("mason-nvim-dap").setup({
-      ensure_installed = languages.dap_adapters(),
+      ensure_installed = {},
       automatic_installation = false,
       handlers = {
         function(config)
