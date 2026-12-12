@@ -14,12 +14,16 @@ jobs:
       - uses: JohnnyMorganz/stylua-action@v4
         with:
           token: ${{ secrets.GITHUB_TOKEN }}
-          version: latest
+          # Versión fijada: así el formato no cambia solo cuando sale una versión nueva de stylua
+          version: v2.6.0
           args: --check .
 
   headless:
     name: Arranque headless (Neovim ${{ matrix.nvim }})
     runs-on: ubuntu-latest
+    env:
+      # Patrones de error reales de Neovim (se evita buscar la palabra suelta "error": daba falsos positivos)
+      ERR_RE: 'Error detected while processing|Error executing|E[0-9]{3,5}:|stack traceback'
     strategy:
       fail-fast: false
       matrix:
@@ -32,10 +36,17 @@ jobs:
           neovim: true
           version: ${{ matrix.nvim }}
 
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
       - name: Dependencias de compilación
         run: |
           sudo apt-get update
           sudo apt-get install -y build-essential curl git unzip ripgrep fd-find
+          # La rama main de nvim-treesitter necesita el CLI para compilar los parsers
+          npm install -g tree-sitter-cli
+          tree-sitter --version
 
       - name: Enlazar la configuración en ~/.config/nvim
         run: |
@@ -51,16 +62,43 @@ jobs:
       - name: Instalar plugins (lazy.nvim)
         run: nvim --headless "+Lazy! sync" +qa
 
+      - name: Treesitter está en la rama main
+        run: |
+          branch="$(git -C ~/.local/share/nvim/lazy/nvim-treesitter branch --show-current)"
+          echo "nvim-treesitter: rama '$branch'"
+          test "$branch" = "main"
+
       - name: Arranque sin errores
         run: |
-          out="$(nvim --headless "+lua print('THENSHILUA_OK')" +qa 2>&1 || true)"
+          out="$(nvim --headless "+lua print('TENSHILUA_OK')" +qa 2>&1 || true)"
           echo "$out"
-          echo "$out" | grep -q "THENSHILUA_OK"
-          if echo "$out" | grep -Eqi "error|E[0-9]{3,4}:|stack traceback"; then
+          echo "$out" | grep -q "TENSHILUA_OK"
+          if echo "$out" | grep -Eq "$ERR_RE"; then
             echo "::error::Neovim arrancó con errores"
             exit 1
           fi
 
       - name: Cargar módulos del stack
         run: |
-          nvim --headless "+lua local l = require('stack.languages'); assert(#l.parsers() > 0 and next(l.lsp_servers()) and #l.dap_adapters() > 0)" +qa
+          out="$(nvim --headless "+lua local l = require('stack.languages'); assert(#l.parsers() > 0 and next(l.lsp_servers()) and #l.dap_adapters() > 0 and #l.tools() > 0); print('STACK_OK')" +qa 2>&1 || true)"
+          echo "$out"
+          echo "$out" | grep -q "STACK_OK"
+          if echo "$out" | grep -Eq "$ERR_RE"; then
+            echo "::error::Fallo al cargar lua/stack/languages.lua"
+            exit 1
+          fi
+
+      - name: Los paquetes DAP están en las herramientas de Mason
+        run: |
+          out="$(nvim --headless "+lua local t = require('stack.languages').tools(); for _, p in ipairs({'debugpy','js-debug-adapter','delve','codelldb','java-debug-adapter','java-test'}) do assert(vim.list_contains(t, p), 'falta ' .. p) end; print('DAP_TOOLS_OK')" +qa 2>&1 || true)"
+          echo "$out"
+          echo "$out" | grep -q "DAP_TOOLS_OK"
+
+      - name: Compilar parsers de Treesitter
+        run: |
+          out="$(nvim --headless "+lua require('nvim-treesitter').install(require('stack.languages').parsers()):wait(600000)" +qa 2>&1 || true)"
+          echo "$out"
+          if echo "$out" | grep -Eq "$ERR_RE"; then
+            echo "::error::No se pudieron compilar los parsers de Treesitter"
+            exit 1
+          fi
