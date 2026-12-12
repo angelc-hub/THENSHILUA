@@ -6,13 +6,13 @@ Requiere **Neovim 0.11 o superior** (probado con 0.12). Si tienes una versión a
 
 ## Vista previa
 
-![Dashboard de TENSHILUA](assets/dashboard.png)
+![Dashboard de TENSHILUA](./assets/dashboard.png)
 
 ## Flujo de trabajo
 
 | Explorador y código | Vista dividida (Split) |
 | :---: | :---: |
-| ![Explorador de archivos y editor](assets/editor-tree.png) | ![Dos paneles con diagnóstico](assets/split-lsp.png) |
+| ![Explorador de archivos y editor](./assets/editor-tree.png) | ![Dos paneles con diagnóstico](assets/split-lsp.png) |
 
 ## Arquitectura
 
