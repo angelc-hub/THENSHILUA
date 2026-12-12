@@ -114,7 +114,7 @@ Para **Copilot**: Node.js ≥ 20 y una cuenta con suscripción activa (`:Copilot
 1. `:Lazy` → todos los plugins instalados y sin errores. Si falta alguno, `:Lazy sync`.
 2. `:Mason` → servidores, formateadores, linters y adaptadores DAP instalados. Se instalan solos unos segundos después de abrir Neovim (revisa también `:MasonLog`). **La primera vez que uses Java**, reabre el archivo `.java` cuando terminen de instalarse `jdtls`, `java-debug-adapter` y `java-test`.
 3. `:checkhealth` → revisa las secciones `vim.lsp`, `lazy`, `mason`, `nvim-treesitter`, `which-key`, `conform` y `neotest`.
-4. `tree-sitter --version` debe responder y `git -C ~/.local/share/nvim/lazy/nvim-treesitter branch --show-current` debe imprimir `main`.
+4. `tree-sitter --version` debe responder, y este comando debe imprimir `function`: `nvim --headless "+lua print(type(require('nvim-treesitter').install))" +qa`.
 5. Abre un archivo de cada lenguaje: `<leader>li` (estado del LSP), `<leader>lf` (formatear) y `<F5>` (depurar).
 6. `<leader>as` muestra el estado de credenciales de Avante y de Copilot.
 

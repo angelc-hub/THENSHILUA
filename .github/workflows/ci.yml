@@ -64,9 +64,15 @@ jobs:
 
       - name: Treesitter está en la rama main
         run: |
-          branch="$(git -C ~/.local/share/nvim/lazy/nvim-treesitter branch --show-current)"
-          echo "nvim-treesitter: rama '$branch'"
-          test "$branch" = "main"
+          dir=~/.local/share/nvim/lazy/nvim-treesitter
+          # lazy.nvim deja el repo en HEAD desacoplado: `branch --show-current` sale vacío.
+          # Se muestra el commit y las ramas remotas que lo contienen solo como información.
+          git -C "$dir" log -1 --format='commit %h %s'
+          git -C "$dir" branch -r --contains HEAD || true
+          # Comprobación real: la rama main expone .install(); la master no.
+          out="$(nvim --headless "+lua assert(type(require('nvim-treesitter').install) == 'function', 'se cargó la rama master'); print('TS_MAIN_OK')" +qa 2>&1 || true)"
+          echo "$out"
+          echo "$out" | grep -q "TS_MAIN_OK"
 
       - name: Arranque sin errores
         run: |
