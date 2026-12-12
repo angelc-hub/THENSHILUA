@@ -34,14 +34,7 @@ return {
           "   ██║   ",
           "   ╚═╝   ",
         },
-        H = {
-          "██╗  ██╗",
-          "██║  ██║",
-          "███████║",
-          "██╔══██║",
-          "██║  ██║",
-          "╚═╝  ╚═╝",
-        },
+
         E = {
           "███████╗",
           "██╔════╝",
@@ -66,7 +59,22 @@ return {
           "███████║",
           "╚══════╝",
         },
-        I = { "██╗", "██║", "██║", "██║", "██║", "╚═╝" },
+        H = {
+          "██╗  ██╗",
+          "██║  ██║",
+          "███████║",
+          "██╔══██║",
+          "██║  ██║",
+          "╚═╝  ╚═╝",
+        },
+        I = {
+          "██╗",
+          "██║",
+          "██║",
+          "██║",
+          "██║",
+          "╚═╝",
+        },
         L = {
           "██╗     ",
           "██║     ",
@@ -92,7 +100,7 @@ return {
           "╚═╝  ╚═╝",
         },
       }
-      local word = { "T", "H", "E", "N", "S", "H", "I", "L", "U", "A" }
+      local word = { "T", "E", "N", "S", "H", "I", "L", "U", "A" }
       local header = {}
       for row = 1, 6 do
         local parts = {}
@@ -123,7 +131,7 @@ return {
         dashboard.button("q", "▸  Salir", "<cmd>qa<CR>"),
       }
 
-      dashboard.section.footer.val = "THENSHILUA"
+      dashboard.section.footer.val = "TENSHILUA"
       dashboard.section.footer.opts.hl = "Comment"
       vim.api.nvim_create_autocmd("User", {
         pattern = "LazyVimStarted",
@@ -159,7 +167,7 @@ return {
         show_close_icon = false,
         always_show_bufferline = false,
         offsets = {
-          { filetype = "NvimTree", text = "THENSHILUA", highlight = "Directory", text_align = "center" },
+          { filetype = "NvimTree", text = "TENSHILUA", highlight = "Directory", text_align = "center" },
         },
       },
     },
@@ -192,12 +200,12 @@ return {
 
       local function ai_status()
         local cop = "Cop:-"
-        if vim.g.thenshilua_copilot_off then
+        if vim.g.tenshilua_copilot_off then
           cop = "Cop:off"
         elseif package.loaded["copilot"] then
           cop = "Cop:on"
         end
-        return "AI:" .. (vim.g.thenshilua_ai_provider or "-") .. " " .. cop
+        return "AI:" .. (vim.g.tenshilua_ai_provider or "-") .. " " .. cop
       end
 
       return {
@@ -228,7 +236,7 @@ return {
           lualine_z = {
             "location",
             function()
-              return "THENSHILUA"
+              return "TENSHILUA"
             end,
           },
         },
