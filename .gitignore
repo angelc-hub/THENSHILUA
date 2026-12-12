@@ -1,21 +1,19 @@
-# Secretos
+# ── Secretos locales ─────────────────────────────────────────────────────
+# lua/plugins/ai.lua lee ~/.config/nvim/.env: NUNCA debe subirse al repositorio.
 .env
 .env.*
 !.env.example
 
-# Lockfile local de lazy.nvim (quita esta línea si quieres versiones reproducibles)
+# ── lazy.nvim ────────────────────────────────────────────────────────────
+# El lockfile es local a cada máquina (el README recomienda borrarlo al reparar Treesitter).
+# Si prefieres instalaciones reproducibles, elimina esta línea y versiona lazy-lock.json.
 lazy-lock.json
 
-# Temporales y de editor
+# ── Ruido del sistema / editores ─────────────────────────────────────────
+.DS_Store
+Thumbs.db
 *.swp
 *.swo
 *~
-.DS_Store
-Thumbs.db
-*.log
-*.tmp
-.luarc.json
-.luacheckcache
-.cache/
-tags
-spell/*.add.spl
+.nvimlog
+node_modules/
