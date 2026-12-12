@@ -5,7 +5,7 @@ local run_markers = { "pom.xml", "build.gradle", "build.gradle.kts", "package.js
 local run_terms = {} -- "raíz::comando" → Terminal de toggleterm
 
 local function run_notify(msg, level)
-  vim.notify(msg, level or vim.log.levels.INFO, { title = "THENSHILUA · Ejecutar" })
+  vim.notify(msg, level or vim.log.levels.INFO, { title = "TENSHILUA · Ejecutar" })
 end
 
 local function run_root()
@@ -151,7 +151,7 @@ return {
         function()
           require("telescope.builtin").find_files({ cwd = vim.fn.stdpath("config") })
         end,
-        desc = "Configuración de THENSHILUA",
+        desc = "Configuración de TENSHILUA",
       },
     },
     config = function()
@@ -235,9 +235,9 @@ return {
         "<leader>gg",
         function()
           if vim.fn.executable("lazygit") == 0 then
-            return vim.notify("lazygit no está instalado", vim.log.levels.WARN, { title = "THENSHILUA" })
+            return vim.notify("lazygit no está instalado", vim.log.levels.WARN, { title = "TENSHILUA" })
           end
-          _G.__thenshilua_lazygit = _G.__thenshilua_lazygit
+          _G.__tenshilua_lazygit = _G.__tenshilua_lazygit
             or require("toggleterm.terminal").Terminal:new({
               cmd = "lazygit",
               hidden = true,
@@ -247,7 +247,7 @@ return {
                 vim.cmd("startinsert!")
               end,
             })
-          _G.__thenshilua_lazygit:toggle()
+          _G.__tenshilua_lazygit:toggle()
         end,
         desc = "Lazygit",
       },
@@ -282,7 +282,6 @@ return {
     end,
   },
 
-  -- ── Git ──────────────────────────────────────────────────────────────
   -- ── Git ──────────────────────────────────────────────────────────────
   {
     "lewis6991/gitsigns.nvim",
@@ -399,7 +398,8 @@ return {
             gs.nav_hunk("prev")
           end
         end, "Hunk anterior")
-        m({ "o", "x" }, "ih", "<cmd><C-U>Gitsigns select_hunk<CR>", "Seleccionar hunk")
+        -- Con `:` el rango visual se limpia con <C-U>; con `<cmd>` NO se usa <C-U> (daba un error E492)
+        m({ "o", "x" }, "ih", ":<C-U>Gitsigns select_hunk<CR>", "Seleccionar hunk")
       end,
     },
   },
